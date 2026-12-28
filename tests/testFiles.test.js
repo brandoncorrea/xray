@@ -144,6 +144,31 @@ describe('findTestFiles', () => {
     expect(result).toEqual(['tests/components/Button.test.tsx'])
   })
 
+  it('finds .mts and .cts tests by every default convention', () => {
+    root = setupTempProject([
+      'src/server/main.mts',
+      'tests/server/main.test.mts',
+      'tests/server/main.spec.cts',
+      'src/server/main.test.mts',
+      'src/server/main.spec.cts',
+      'src/server/__tests__/main.mts',
+      'src/server/__tests__/main.cts',
+      'spec/server/main.mts',
+      'spec/server/main.cts'
+    ])
+    const result = findRootFiles('src/server/main.mts')
+    expect(result).toEqual([
+      'spec/server/main.cts',
+      'spec/server/main.mts',
+      'src/server/__tests__/main.cts',
+      'src/server/__tests__/main.mts',
+      'src/server/main.spec.cts',
+      'src/server/main.test.mts',
+      'tests/server/main.spec.cts',
+      'tests/server/main.test.mts'
+    ])
+  })
+
   it('finds tests in __tests__ directory', () => {
     root = setupTempProject([
       'src/handlers/feed.js',

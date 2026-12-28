@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { rmSync } from 'node:fs'
+import { chmodSync, rmSync, symlinkSync } from 'node:fs'
+import { join } from 'node:path'
 import { scan } from '../src/scan.js'
 import { DEFAULTS, loadConfig } from '../src/config.js'
 import { setupFixture } from './helpers/fixtures.js'
@@ -90,6 +91,49 @@ describe('scan', () => {
     const result = scan(root, {}, defaults())
     expect(result['src/app.js'].dependencies).toEqual(['shared/env.js'])
   })
+
+  it('lists a module imported twice once, as dependency and as dependent', () => {
+    root = setupFixture({
+      'src/app.js': [
+        "import config from './config.js'",
+        "import { port } from './config.js'"
+      ].join('\n'),
+      'src/config.js': 'export const port = 1\nexport default { port }\n'
+    })
+
+    const result = scan(root, {}, defaults())
+    expect(result['src/app.js'].dependencies).toEqual(['src/config.js'])
+    expect(result['src/config.js'].dependents).toEqual(['src/app.js'])
+  })
+
+  it('keeps a specifier that names a symlink loop as written', () => {
+    root = setupFixture({ 'src/main.js': "import loop from './loop'\n" })
+    symlinkSync('loop', join(root, 'src/loop'))
+
+    const result = scan(root, {}, defaults())
+    expect(result['src/main.js'].dependencies).toEqual(['src/loop'])
+  })
+
+  const cannotLockDirectories =
+    process.platform === 'win32' || process.getuid() === 0
+
+  it.skipIf(cannotLockDirectories)(
+    'keeps a specifier into an unreadable directory as written', () => {
+      root = setupFixture({
+        'src/main.js': "import secret from './locked/secret.js'\n",
+        'src/locked/secret.js': 'export default 1\n'
+      })
+      const locked = join(root, 'src/locked')
+      chmodSync(locked, 0o000)
+
+      try {
+        const result = scan(root, { exclude: ['locked'] }, defaults())
+        expect(result['src/main.js'].dependencies)
+          .toEqual(['src/locked/secret.js'])
+      } finally {
+        chmodSync(locked, 0o755)
+      }
+    })
 
   it('scans .jsx files with correct exports and dependencies', () => {
     root = setupFixture({

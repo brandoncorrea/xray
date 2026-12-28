@@ -1,5 +1,6 @@
 import { findTestFiles } from './testFiles.js'
 import { buildGraph } from './graph.js'
+import { distinct } from './distinct.js'
 
 export function scan(directory, options, config) {
   const merged = { ...config }
@@ -31,5 +32,5 @@ function compileFileInfo(baseDir, graph, testPatterns, file) {
 }
 
 function distinctConcat(coll1, coll2) {
-  return [...new Set([...coll1, ...coll2])]
+  return distinct([...coll1, ...coll2])
 }

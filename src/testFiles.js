@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs'
 import { join, dirname, basename, extname } from 'node:path'
 
 export const DEFAULT_TEST_PATTERNS = [
-  'tests/**/*.{test,spec}.{js,jsx,ts,tsx}',
-  '**/*.{test,spec}.{js,jsx,ts,tsx}',
-  '**/__tests__/*.{js,jsx,ts,tsx}',
-  'spec/**/*.{js,jsx,ts,tsx}'
+  'tests/**/*.{test,spec}.{js,jsx,ts,tsx,mts,cts}',
+  '**/*.{test,spec}.{js,jsx,ts,tsx,mts,cts}',
+  '**/__tests__/*.{js,jsx,ts,tsx,mts,cts}',
+  'spec/**/*.{js,jsx,ts,tsx,mts,cts}'
 ]
 
 export function findTestFiles(sourceFile, projectRoot, testPatterns) {

@@ -2,37 +2,53 @@ import { readFileSync } from 'node:fs'
 import { Parser } from 'acorn'
 import acornJsx from 'acorn-jsx'
 import output from './output.js'
+import { distinct } from './distinct.js'
+import {
+  declarationParser,
+  tsxParser,
+  typescriptParser
+} from './typescriptParsers.js'
 
-const JSX_EXTENSIONS = ['.jsx', '.tsx']
 export const jsxParser = Parser.extend(acornJsx())
 const PARSER_OPTIONS = { sourceType: 'module', ecmaVersion: 'latest' }
 
+// First match wins, so declaration files must come before .ts
+const PARSERS_BY_EXTENSION = [
+  { extensions: ['.d.ts', '.d.mts', '.d.cts'], parser: declarationParser },
+  { extensions: ['.ts', '.mts', '.cts'], parser: typescriptParser },
+  { extensions: ['.tsx'], parser: tsxParser },
+  { extensions: ['.jsx'], parser: jsxParser }
+]
+
+// The parts of a destructuring pattern that may bind names
+const PATTERN_PARTS = {
+  ObjectPattern: ({ properties }) => properties,
+  Property: ({ value }) => [value],
+  RestElement: ({ argument }) => [argument],
+  ArrayPattern: ({ elements }) => elements.filter(Boolean),
+  AssignmentPattern: ({ left }) => [left]
+}
+
+// A pattern the table lacks is a gap in xray, not an error in the file
+class UnsupportedPatternError extends Error {}
+
+// That gap skips the file, so one file cannot stop a scan. Any other
+// failure to read a parsed tree is a bug in xray, and throws.
 export function analyzeFile(filePath) {
   const { body, lines } = parseFileAst(filePath)
-  const exports = []
-  const reExports = []
-  const imports = []
-
-  for (const node of body) {
-    if (node.type === 'ImportDeclaration')
-      imports.push(node.source.value)
-    else if (node.type === 'ExportNamedDeclaration') {
-      collectNamedExports(exports, node)
-      if (node.source)
-        imports.push(node.source.value)
-    } else if (node.type === 'ExportDefaultDeclaration')
-      exports.push('default')
-    else if (node.type === 'ExportAllDeclaration') {
-      reExports.push(node.source.value)
-      imports.push(node.source.value)
-    }
+  try {
+    return { ...exportsAndImports(body), lines }
+  } catch (err) {
+    if (!(err instanceof UnsupportedPatternError)) throw err
+    output.error(`xray: warning: cannot index ${filePath}: ${err.message}\n`)
+    return { exports: [], reExports: [], imports: [], lines: 0 }
   }
-
-  return { exports, reExports, imports, lines }
 }
 
 export function selectParser(filePath) {
-  return isJsx(filePath) ? jsxParser : Parser
+  const match = PARSERS_BY_EXTENSION
+    .find(({ extensions }) => hasExtension(filePath, extensions))
+  return match ? match.parser : Parser
 }
 
 function parseFileAst(filePath) {
@@ -46,10 +62,45 @@ function parseFileAst(filePath) {
   }
 }
 
+function exportsAndImports(body) {
+  const exports = []
+  const reExports = []
+  const imports = []
+
+  for (const node of body) {
+    imports.push(...importedModules(node))
+    if (node.type === 'ExportNamedDeclaration')
+      collectNamedExports(exports, node)
+    else if (node.type === 'ExportDefaultDeclaration')
+      exports.push('default')
+    else if (node.type === 'ExportAllDeclaration')
+      reExports.push(node.source.value)
+  }
+
+  return { exports: distinct(exports), reExports, imports }
+}
+
 function countLines(source) {
   if (!source) return 0
   const lines = source.split('\n')
   return source.endsWith('\n') ? lines.length - 1 : lines.length
+}
+
+function importedModules(node) {
+  if (node.source)
+    return [node.source.value]
+  if (node.type === 'TSImportEqualsDeclaration')
+    return requiredModule(node)
+  if (node.declaration?.type === 'TSImportEqualsDeclaration')
+    return requiredModule(node.declaration)
+  return []
+}
+
+// import x = require('./x') names a module; import x = A.b does not
+function requiredModule({ moduleReference }) {
+  return moduleReference.type === 'TSExternalModuleReference'
+    ? [moduleReference.expression.value]
+    : []
 }
 
 function collectNamedExports(exports, node) {
@@ -61,10 +112,28 @@ function collectNamedExports(exports, node) {
 
 function nameFromDeclaration({ type, declarations, id }) {
   if (type === 'VariableDeclaration')
-    return declarations.map(d => d.id.name)
-  return [id.name]
+    return declarations.flatMap(d => boundNames(d.id))
+  // declare module 'x' {} describes another module, and binds no name here
+  if (id.type === 'Literal')
+    return []
+  return [outermostName(id)]
 }
 
-function isJsx(path) {
-  return JSX_EXTENSIONS.some(ext => path.endsWith(ext))
+// export const { a, b: [c = 1], ...d } = obj binds a, c and d
+function boundNames(pattern) {
+  if (pattern.type === 'Identifier')
+    return [pattern.name]
+  const parts = PATTERN_PARTS[pattern.type]
+  if (!parts)
+    throw new UnsupportedPatternError(`unsupported binding pattern ${pattern.type}`)
+  return parts(pattern).flatMap(boundNames)
+}
+
+// namespace A.B.C {} binds A
+function outermostName(id) {
+  return id.type === 'TSQualifiedName' ? outermostName(id.left) : id.name
+}
+
+function hasExtension(path, extensions) {
+  return extensions.some(ext => path.endsWith(ext))
 }

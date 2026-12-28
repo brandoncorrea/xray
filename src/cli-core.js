@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
+import { Writable } from 'node:stream'
 import { parseArgs } from './args.js'
 import { filterIndex } from './filter.js'
 import output from './output.js'
@@ -30,9 +31,72 @@ Options:
 
 Config: xray.config.js (extensions, exclude, include, testPatterns)`
 
+// Exits once each of stdout and stderr that anything has fetched, even
+// without writing to it, has flushed what was written. Writes to a pipe
+// are asynchronous, so exiting at once would cut them off, and waiting for
+// the process to end by itself would wait on anything xray.config.js left
+// open. Each stream is listened on from the moment anything creates it,
+// xray.config.js included. run itself creates neither, because creating a
+// stream makes a pipe non-blocking, and `-o /dev/stdout` would then fail
+// with EAGAIN; on macOS, creating one on a terminal that has gone blocks
+// for ever.
 export async function run(proc) {
-  const result = await main(proc.argv.slice(2))
-  proc.exit(result)
+  const streams = listenFromCreation(proc)
+  const exitCode = await main(proc.argv.slice(2))
+  await Promise.all(streams.map(flushed))
+  proc.exit(exitCode)
+}
+
+// Puts the listener on proc.stdout and proc.stderr the moment anything
+// first fetches them, and returns the list of those fetched so far. Code
+// run before xray, such as a preload, may have redefined either one. A
+// plain value holds a stream already created, so it is listened on and
+// listed at once. A getter that cannot be redefined cannot be wrapped, and
+// fetching it could create its stream, so it is left alone, as is a
+// property that is missing or holds no stream.
+function listenFromCreation(proc) {
+  const streams = []
+  const listenOn = stream => {
+    if (stream instanceof Writable) {
+      ignoreFailedWrites(stream)
+      streams.push(stream)
+    }
+  }
+  for (const name of ['stdout', 'stderr']) {
+    const descriptor = Object.getOwnPropertyDescriptor(proc, name)
+    const { get, configurable } = descriptor ?? {}
+    if (get && configurable)
+      listenOnFirstFetch(proc, name, get, listenOn)
+    else if (!get)
+      listenOn(proc[name])
+  }
+  return streams
+}
+
+function listenOnFirstFetch(proc, name, getStream, listenOn) {
+  let stream
+  Object.defineProperty(proc, name, {
+    get() {
+      if (!stream) {
+        stream = getStream.call(proc)
+        listenOn(stream)
+      }
+      return stream
+    }
+  })
+}
+
+// An empty write calls back once every earlier write has been handled, or
+// at once with an error if the stream has failed
+function flushed(stream) {
+  return new Promise(resolve => stream.write('', resolve))
+}
+
+// A write that fails, because the reader has stopped early as `head` does or
+// the descriptor refuses writes, has lost its output. As in 0.1.0, that
+// prints no stack trace and leaves the exit code as it was.
+function ignoreFailedWrites(stream) {
+  stream.on('error', () => {})
 }
 
 export async function main(argv, { write = defaultWrite } = {}) {
@@ -77,20 +141,38 @@ async function doScan(args, write) {
   let index
   try {
     index = scan(directory, options, config)
-  } catch {
+  } catch (error) {
     output.error(`Cannot scan directory: ${directory}\n`)
+    output.error(`${error.message}\n`)
     return 1
   }
   const result = filterIndex(args, index)
-  writeOutput(result, args, write)
-  return 0
+  return writeOutput(result, args, write)
 }
 
+// Returns the exit code
 function writeOutput(data, args, write) {
   const indent = shouldPrettyPrint(args) ? 2 : undefined
   const sorted = sortResult(data, args)
   const json = JSON.stringify(sorted, null, indent) + '\n'
-  write(json, args.output)
+  return writeOrReportFailure(json, args.output, write)
+}
+
+// Returns the exit code. A write that fails, such as -o into a missing
+// directory, is reported here, after the warnings already queued on stderr.
+// Thrown, it would end xray before they flush, and Node's report of it,
+// written straight to the descriptor, would be lost to a slow reader too.
+// Only the write is caught: an error in preparing the output is a bug, and
+// Node's full report of it, with its class and stack, is what fixing it
+// needs.
+function writeOrReportFailure(json, outputPath, write) {
+  try {
+    write(json, outputPath)
+    return 0
+  } catch (error) {
+    output.error(`${error.message}\n`)
+    return 1
+  }
 }
 
 function defaultWrite(json, outputPath) {

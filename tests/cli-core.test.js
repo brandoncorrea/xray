@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest'
 import { rmSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { Writable } from 'node:stream'
 import { main, run } from '../src/cli-core.js'
 import output from '../src/output.js'
 import { setupFixture } from './helpers/fixtures.js'
@@ -18,11 +19,46 @@ function captureOutput() {
   }
 }
 
+// Notes in `touched` the name of each stream that is fetched from it
 function fakeProcess(...args) {
+  const streams = { stdout: discardingStream(), stderr: discardingStream() }
+  const touched = new Set()
   return {
     argv: ['node', ...args],
+    get stdout() { touched.add('stdout'); return streams.stdout },
+    get stderr() { touched.add('stderr'); return streams.stderr },
+    touched,
     exit: vi.fn()
   }
+}
+
+function discardingStream() {
+  return new Writable({ write: (chunk, encoding, done) => done() })
+}
+
+// A stream that holds its first write until release is called
+function holdingStream() {
+  let release
+  const stream = new Writable({
+    write(chunk, encoding, done) {
+      if (release)
+        done()
+      else
+        release = done
+    }
+  })
+  return { stream, release: () => release() }
+}
+
+// As a preload may: process.stdout becomes a plain value holding the stream
+function holdingAsValue(proc, stream) {
+  Object.defineProperty(proc, 'stdout', {
+    value: stream,
+    writable: true,
+    configurable: true,
+    enumerable: true
+  })
+  return proc
 }
 
 function rmdir(root) {
@@ -39,7 +75,7 @@ describe('CLI Core', () => {
   describe('run', () => {
     let spy
     beforeEach(() => {
-      spy = vi.spyOn(output, 'log').mockImplementation(() => {})
+      spy = vi.spyOn(output, 'log')
     })
 
     afterEach(() => {
@@ -71,6 +107,118 @@ describe('CLI Core', () => {
       } finally {
         rmdir(root)
       }
+    })
+
+    it('exits 1 when the arguments are bad', async () => {
+      const proc = fakeProcess('cli.js', '--bogus')
+      await run(proc)
+      expect(proc.exit).toHaveBeenCalledWith(1)
+    })
+
+    it('lets a write that fails on stdout lose its output without raising', async () => {
+      const proc = fakeProcess('cli.js', '--version')
+      const ioError = Object.assign(new Error('write EIO'), { code: 'EIO' })
+      await run(proc)
+      expect(() => proc.stdout.emit('error', ioError)).not.toThrow()
+    })
+
+    describe('with the index going to a file', () => {
+      let root
+
+      beforeAll(() => {
+        root = setupFixture({ 'src/app.js': 'export const x = 1\n' })
+      })
+
+      afterAll(() => {
+        rmdir(root)
+      })
+
+      function indexToFile() {
+        return fakeProcess('cli.js', root, '-o', join(root, 'index.json'))
+      }
+
+      // Creating a stream on a terminal that has gone can block for ever
+      it('touches neither stream when nothing else fetches them', async () => {
+        const proc = indexToFile()
+        await run(proc)
+        expect([...proc.touched]).toEqual([])
+        expect(proc.exit).toHaveBeenCalledWith(0)
+      })
+
+      // xray.config.js may fetch either stream and write to it while main runs
+      it.for(['stdout', 'stderr'])('listens on %s from the moment anything fetches it, and touches nothing else', async name => {
+        const proc = indexToFile()
+        const running = run(proc)
+        const ioError = Object.assign(new Error('write EIO'), { code: 'EIO' })
+        expect(() => proc[name].emit('error', ioError)).not.toThrow()
+        await running
+        expect([...proc.touched]).toEqual([name])
+        expect(proc.exit).toHaveBeenCalledWith(0)
+      })
+
+      // A config sees and may redefine either property, as under 0.1.0
+      it.for(['stdout', 'stderr'])('leaves %s enumerable and configurable, with no setter', async name => {
+        const proc = indexToFile()
+        const running = run(proc)
+        expect(Object.getOwnPropertyDescriptor(proc, name)).toMatchObject({
+          enumerable: true,
+          configurable: true,
+          set: undefined
+        })
+        await running
+      })
+    })
+
+    // Code that runs before xray, such as a --require or --import preload,
+    // may have redefined either stream before run begins
+    describe('with a stream redefined before it starts', () => {
+      it('listens at once on a stream held as a plain value', async () => {
+        const stream = discardingStream()
+        const proc = holdingAsValue(fakeProcess('cli.js', '--version'), stream)
+        const running = run(proc)
+        const ioError = Object.assign(new Error('write EIO'), { code: 'EIO' })
+        expect(() => stream.emit('error', ioError)).not.toThrow()
+        await running
+        expect(proc.exit).toHaveBeenCalledWith(0)
+      })
+
+      it('waits for a stream held as a plain value to flush', async () => {
+        const { stream, release } = holdingStream()
+        stream.write('preload: loaded\n')
+        const proc = holdingAsValue(fakeProcess('cli.js', '--version'), stream)
+        const running = run(proc)
+        await new Promise(resolve => setImmediate(resolve))
+        expect(proc.exit).not.toHaveBeenCalled()
+        release()
+        await running
+        expect(proc.exit).toHaveBeenCalledWith(0)
+      })
+
+      // Its getter cannot be wrapped, and fetching it would create the stream
+      it('leaves alone a stream whose property cannot be redefined', async () => {
+        const proc = fakeProcess('cli.js', '--version')
+        Object.defineProperty(proc, 'stdout', { configurable: false })
+        await run(proc)
+        expect([...proc.touched]).toEqual([])
+        expect(proc.exit).toHaveBeenCalledWith(0)
+      })
+
+      // It has write and on, but its write never calls back
+      const notAStream = { write() { return true }, on() { return this } }
+      it.for([
+        ['is missing', proc => delete proc.stdout, undefined],
+        [
+          'holds something that looks like a stream but is not one',
+          proc => holdingAsValue(proc, notAStream),
+          notAStream
+        ]
+      ])('leaves stdout as it is when it %s', async ([, redefine, left]) => {
+        const proc = fakeProcess('cli.js', '--version')
+        redefine(proc)
+        await run(proc)
+        expect(proc.stdout).toBe(left)
+        expect(proc.exit).toHaveBeenCalledWith(0)
+      })
     })
   })
 
@@ -331,6 +479,8 @@ describe('CLI Core', () => {
           spy.mockRestore()
         })
 
+        const printed = () => spy.mock.calls.flat().join('')
+
         it('rejects unknown flag with singular error', async () => {
           const code = await main([root, '--bogus', '--compact'], cap)
           expect(code).toBe(1)
@@ -356,10 +506,41 @@ describe('CLI Core', () => {
           expect(spy.mock.calls[0][0]).toMatch(/--file, --dependents-of, --tests-for/)
         })
 
-        it('returns error for nonexistent scan directory', async () => {
+        it('returns error for nonexistent scan directory, and says why on the next line', async () => {
+          // as main resolves it: on Windows, with a drive letter
+          const directory = resolve('/nonexistent/path')
           const code = await main(['/nonexistent/path', '--compact'], cap)
           expect(code).toBe(1)
-          expect(spy.mock.calls[0][0]).toContain('Cannot scan directory')
+          expect(printed()).toBe([
+            `Cannot scan directory: ${directory}\n`,
+            `ENOENT: no such file or directory, scandir '${directory}'\n`
+          ].join(''))
+        })
+
+        it('returns error, and says why, when the index cannot be written', async () => {
+          const write = () => {
+            throw new Error('ENOSPC: no space left on device, write')
+          }
+          const code = await main([root, '-o', 'out.json'], { write })
+          expect(code).toBe(1)
+          expect(printed()).toBe('ENOSPC: no space left on device, write\n')
+        })
+
+        // The failing isTTY check stands for any bug in preparing the index,
+        // such as in sorting or serialising it
+        it('lets an error in preparing the index escape, for Node to report in full', async () => {
+          const isTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
+          Object.defineProperty(process.stdout, 'isTTY', {
+            get() { throw new TypeError('isTTY failed') },
+            configurable: true
+          })
+          try {
+            await expect(main([root], cap)).rejects.toThrow(TypeError)
+            expect(printed()).toBe('')
+          } finally {
+            if (isTTY) Object.defineProperty(process.stdout, 'isTTY', isTTY)
+            else delete process.stdout.isTTY
+          }
         })
 
         it('returns error when flag is missing its value', async () => {

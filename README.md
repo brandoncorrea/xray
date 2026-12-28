@@ -10,6 +10,8 @@ Designed to help AI agents orient themselves in a codebase without reading every
 npm install -g @bwawan/xray
 ```
 
+Requires Node.js 26 or later. This is new in 0.2.0, and a breaking change: 0.1.0 declared no Node.js version.
+
 ## Usage
 
 ```bash
@@ -53,10 +55,10 @@ xray outputs a JSON object keyed by relative file path. Each entry contains:
 
 | Field          | Type       | Description                                       |
 |----------------|------------|---------------------------------------------------|
-| `exports`      | `string[]` | Named and default exports (`'default'` for default)|
+| `exports`      | `string[]` | Named and default exports (`'default'` for default), including TypeScript types and the names a destructuring export binds |
 | `reExports`    | `string[]` | Star re-export sources (`export * from '...'`)     |
-| `dependencies` | `string[]` | Modules this file imports (project-relative paths) |
-| `dependents`   | `string[]` | Files that import this module                      |
+| `dependencies` | `string[]` | Modules this file imports (project-relative paths), including type-only imports, each listed once |
+| `dependents`   | `string[]` | Files that import this module, each listed once    |
 | `tests`        | `string[]` | Associated test files (by naming convention)       |
 | `lines`        | `number`   | Total line count of the source file                |
 
@@ -82,6 +84,51 @@ Example output:
   }
 }
 ```
+
+## TypeScript
+
+xray parses `.ts`, `.tsx`, `.mts` and `.cts` files, and declaration files (`.d.ts`, `.d.mts`, `.d.cts`), with `@babel/parser`. JavaScript and JSX are parsed with acorn, as before. The output has the same fields for both.
+
+- **Syntax** — type annotations and generics, `satisfies`, `as` and `as const`, enums, namespaces, abstract classes, parameter properties, overloads, `accessor` fields, `declare`, decorators, `import defer`, and `import x = require()`. `.tsx` files may contain JSX. `.ts`, `.mts` and `.cts` files read `<T>value` as a type assertion.
+- **Decorators** — TypeScript has two decorator modes: experimental decorators, which include parameter decorators, and standard decorators. `@babel/parser` reads decorators in one of two modes too, legacy and standard, and xray tries both, without looking at tsconfig. It parses a file in legacy mode first. If that parse fails, it parses the file again in standard mode.
+
+  A file needs standard mode when legacy mode cannot read it. The causes found so far:
+
+  - A decorator after `export` and before `class`, as in `export @logged class Job {}` or `export @logged abstract class Task {}`. Legacy mode does read one after `export default`, as in `export default @logged class {}`, and one before `export`, as in `@logged export class Job {}`.
+  - A decorated computed member, as in `@logged [key] = 1` or `@logged [Symbol.iterator]() {}`. Legacy mode reads `@logged [key]` as the decorator `logged[key]`, which then has to decorate what follows, and fails when it cannot. With a modifier between, as in `@logged static [key] = 1`, it reads the decorator as written.
+
+  A file that neither mode reads gets a warning, which names the file and the line and column of Babel's error, and an empty entry, as a file with a syntax error does. xray does not index part of the file.
+
+  Each form below is valid TypeScript, yet neither mode reads a file that has it where the line says. These are the forms found so far with `@babel/parser` 8.1.3, not a proof that there are no others:
+
+  - A decorator between `export default` and `abstract`, as in `export default @logged abstract class Task {}`, in any file. Write the decorator before `export`: `@logged export default abstract class Task {}`.
+  - A decorator directly before `declare class` or `declare abstract class`, as in `@logged declare class Job {}` or `export @logged declare class Job {}`, in any file. If the class is exported, write the decorator before `export`: `@logged export declare class Job {}`.
+  - A decorator on a rest parameter, as in `constructor(@inject ...deps: unknown[])`, which experimental decorators allow, in any file. Parentheses do not help; xray reads the file only without that decorator.
+  - A non-null assertion in a decorator, as in `@x!.y` or `@x!()`, in a file that needs standard mode. Wrap the whole decorator in parentheses: `@(x!.y)`, `@(x!())`.
+  - Type arguments without a call, as in `@typed<Job>` before `export class Queue {}`, in a file that needs standard mode. Wrap the decorator in parentheses: `@(typed<Job>)`.
+- **Errors** — a file with a syntax error gets a warning and an empty entry, as a JavaScript file does. Babel's parser accepts a few forms that TypeScript's parser rejects, such as `export declare @logged class Job {}`, and indexes them. xray is not a type checker: a file that TypeScript rejects only when it type-checks, such as one with a type error or a `let` declared twice, may be indexed without a warning.
+- **Exports** — type-level exports are listed with the others: `export type`, `export interface`, `export enum`, `export declare …`, `export type { X }`, `export { type X }` and `export import X = …`. A named re-export such as `export type { X } from './x'` lists `X`, as `export { X } from './x'` does. `export type * from './x'` is a star re-export. A name exported by several overloads or merged declarations is listed once.
+- **Dependencies** — type-only imports count: `import type { X } from`, `import { type X } from`, `export type … from`, and `import x = require('./x')`.
+- **Resolution** — a relative specifier that names an existing file is kept as written. Otherwise xray looks for the TypeScript source, in TypeScript's order:
+
+  | Specifier    | Looks for, in order                |
+  |--------------|------------------------------------|
+  | `./lerp`     | `lerp.ts`, `lerp.tsx`, `lerp.d.ts` |
+  | `./lerp.js`  | `lerp.ts`, `lerp.tsx`, `lerp.d.ts` |
+  | `./lerp.jsx` | `lerp.tsx`, `lerp.ts`, `lerp.d.ts` |
+  | `./lerp.mjs` | `lerp.mts`, `lerp.d.mts`           |
+  | `./lerp.cjs` | `lerp.cts`, `lerp.d.cts`           |
+
+  If none of them exists, the specifier is kept as written.
+
+  JavaScript importers get the same lookup. In a repository that mixes the two, `./util` in a `.js` or `.jsx` file resolves to a `util.ts`, `util.tsx` or `util.d.ts` beside it, even when `util.js` is there too. Before TypeScript support, `./util` was kept as written.
+
+Not covered:
+
+- A directory specifier such as `./utils` is not resolved to `./utils/index.ts`, just as it is not resolved to `./utils/index.js`.
+- Bare specifiers (`@scope/package`, including workspace packages) and tsconfig `paths` aliases are not resolved and are left out of `dependencies`, as they are for JavaScript. In a monorepo, `--dependents-of` therefore does not see importers in other packages.
+- `export = value` is not listed in `exports`.
+- Some decorator forms that TypeScript accepts do not parse. **Decorators** above lists those found so far.
 
 ## Options
 
@@ -111,13 +158,17 @@ Example output:
 | `0`  | Success                                |
 | `1`  | Error (unknown flags, conflicting queries, or bad directory) |
 
+A reader that stops before the end of what xray writes to stdout or stderr, such as `xray … | head`, does not change the exit code: xray ends quietly with the code it would have had anyway, `0` after a successful scan. This does not hold for `-o` with a device such as `/dev/stdout`: if the reader behind it stops early, the write fails with `EPIPE`, and xray prints the error and exits `1`.
+
+Whenever anything, xray or `xray.config.js`, has fetched `process.stdout` or `process.stderr`, even without writing to it, xray waits until what was written there has been taken, and at least one tick however fast the reader. It is still running while it waits: a signal ends it as it would any process, and work left pending by `xray.config.js`, such as a timer, a `process.nextTick` callback, a promise or a stream of its own, may finish, so one that throws, rejects, fails or exits changes the exit code.
+
 ## Configuration
 
 xray looks for `xray.config.js` in the scan directory. The config file should export a default object with any of the following fields:
 
 | Field          | Type       | Default                              | Description                      |
 |----------------|------------|--------------------------------------|----------------------------------|
-| `extensions`   | `string[]` | `['.js', '.jsx', '.ts', '.tsx']`     | File extensions to scan          |
+| `extensions`   | `string[]` | `['.js', '.jsx', '.ts', '.tsx', '.mts', '.cts']` | File extensions to scan |
 | `exclude`      | `string[]` | `[]`                                 | Directories to exclude           |
 | `include`      | `string[]` | `[]`                                 | Directories to include (all if empty) |
 | `testPatterns` | `string[]` | `['tests/**/*.{test,spec}.*', ...]`  | Glob patterns for test file discovery |

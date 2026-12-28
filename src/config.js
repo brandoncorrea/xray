@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { DEFAULT_TEST_PATTERNS } from './testFiles.js'
 
 export const DEFAULTS = {
-  extensions: ['.js', '.jsx', '.ts', '.tsx'],
+  extensions: ['.js', '.jsx', '.ts', '.tsx', '.mts', '.cts'],
   exclude: [],
   include: [],
   testPatterns: DEFAULT_TEST_PATTERNS

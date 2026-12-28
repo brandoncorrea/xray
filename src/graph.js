@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs'
-import { join, dirname, normalize, relative } from 'node:path'
+import { join } from 'node:path'
 import { analyzeFile } from './parser.js'
+import { resolveImports } from './resolveImports.js'
 
 export function buildGraph(baseDir, config) {
   return wrapGraph(compileSources(baseDir, config))
@@ -103,12 +104,4 @@ function toExcludeRegExp(exclusion) {
 
 function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function resolveImports(rawImports, absPath, baseDir) {
-  const relDir = relative(baseDir, dirname(absPath))
-  return rawImports
-    .filter(imp => imp.startsWith('.'))
-    .map(imp => normalize(join(relDir, imp)).replaceAll('\\', '/'))
-    .filter(resolved => !resolved.startsWith('..'))
 }

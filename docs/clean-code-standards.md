@@ -423,9 +423,11 @@ Duplicate code costs twice: it rots, and every agent that reads it pays for it i
 context. Before writing a function, look for one that already does the job:
 
 ```bash
-xray src --compact                 # exports, dependencies and dependents per file
+node src/cli.js src --compact      # exports, dependencies and dependents per file
 rg "distinct" src                  # who already does this?
 ```
+
+That runs the xray you are working on, not an installed release. It needs `npm ci` first.
 
 If something close exists, use it or extend it. If you add a shared function, put it
 where the next agent will look for it: in a file named for what it does.

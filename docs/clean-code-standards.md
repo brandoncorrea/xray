@@ -1,4 +1,4 @@
-# Clean Code Standards — JavaScript (React + Node)
+# Clean Code Standards — JavaScript (Node)
 
 Clean code is a UX problem. Our users are other developers, coding agents, and our
 future selves — we're creating a user experience for people who read our code.
@@ -19,18 +19,22 @@ Names are the most important tool for readability. Invest time in them.
 - **Constants** — describe the meaning, not the value. `MAX_LOGIN_ATTEMPTS` not `THREE`.
 - **Avoid abbreviations** unless universally understood (`url`, `id`, `http` are fine; `usr`, `mgr`, `ctx` are not).
 - **Avoid generic names** — `data`, `info`, `item`, `result`, `temp`, `value` almost always have a better name.
-- **React components are PascalCase — always.** Functions that return JSX are components regardless of how they're invoked. Whether called via `.map()`, invoked directly, or rendered as `<Component />`, the invocation style is an implementation detail — the return type determines the convention.
 
 If you need a comment to explain what a variable or function does, the name is wrong. Rename it.
 
 ### Framework Conventions Win
 
-When a framework convention conflicts with a general clean-code heuristic, the
-framework convention wins. React has PascalCase for components. CSS Modules have
-camelCase for class names. These conventions aren't just style — they affect tooling
-(React DevTools, Fast Refresh, linter rules), build behavior, and developer
-expectations. A name that's "technically more readable" by general rules but breaks
-framework expectations is not clean — it's wrong.
+When a framework convention conflicts with a general clean-code heuristic, the framework
+convention wins. Vitest finds tests by the name `*.test.js`, and a syntax tree's node
+types are PascalCase (`BinaryExpression`), as the parsers name them. These conventions
+aren't just style — they affect tooling, behavior and developer expectations. A name
+that's "technically more readable" by general rules but breaks framework expectations is
+not clean — it's wrong.
+
+### Units
+
+Durations are milliseconds, and the name says so: `HANG_LIMIT_MS`. Anything with only
+one possible unit, such as a count of lines, needs none in its name.
 
 ## Functions
 
@@ -122,6 +126,16 @@ extracting if the business meaning isn't obvious from the raw expressions.
 A function named `checkPassword` should not also initialize a session. If it has side
 effects, the name must communicate them: `checkPasswordAndInitSession` — or better,
 split it into two functions.
+
+### Pure Core, Effects at the Edges
+
+Logic is pure: given the same arguments it returns the same result, and it touches
+nothing outside them. Reading files, looking for them, loading the configuration and
+writing the output are the edges. They gather what the logic needs, call it, and act on
+its answer. They never make the decision themselves.
+
+What a source exports and imports, how the graph is filtered and how the index is shaped
+are decisions. They need text and data, not a path to read.
 
 ## No Unnecessary Ceremony
 
@@ -258,45 +272,6 @@ debug, easier to add error handling.
 This isn't about being clever or terse. It's about removing visual noise so the
 reader's attention goes to what the code *does*, not how it's punctuated.
 
-## React Components
-
-**Early return from components.** If a React component has a loading or empty state,
-handle it first and return early — don't nest the entire component body inside a
-condition. If the main branch is substantial, extract it into its own component.
-
-```jsx
-// Noisy
-function UserProfile({ user }) {
-  if (user) {
-    return (
-      <div>
-        {/* ...50 lines of JSX... */}
-      </div>
-    )
-  } else {
-    return <Spinner />
-  }
-}
-
-// Better — early return
-function UserProfile({ user }) {
-  if (!user) return <Spinner />
-
-  return (
-    <div>
-      {/* ...50 lines of JSX... */}
-    </div>
-  )
-}
-
-// Best — early return + extraction
-function UserProfile({ user }) {
-  if (!user) return <Spinner />
-
-  return <UserProfileContent user={user} />
-}
-```
-
 ## Magic Values
 
 Inline numbers and strings with no context are unreadable. Give them a name.
@@ -320,9 +295,15 @@ over-name it.
 
 ## Comments
 
+A comment is a last resort. It should exist only when the code cannot reasonably express
+its intent on its own. Before writing one, try a better name, an extracted function, a
+named constant, a type or a test. If any of them can say it, use that instead.
+
 ### When Comments Are Warranted
 
-- **Why, not what.** Explain business reasons, tradeoffs, or non-obvious constraints.
+Even these must say something the code can't:
+
+- **Why, not what.** A business reason, a tradeoff or a constraint that nobody could see in the code.
 - **Legal or regulatory requirements.**
 - **TODOs with a bead ID** — `// TODO(bd-42): Handle rate limiting` ties the comment to tracked work.
 - **Warnings** — `// WARNING: This is called from multiple threads`
@@ -330,9 +311,16 @@ over-name it.
 ### When Comments Are Code Smells
 
 - Explaining what the code does → rename things instead
+- Repeating a name, a signature or a type → delete it
 - Commented-out code → delete it. Git remembers.
 - Journal comments or change logs → that's what git log is for
 - Closing brace comments (`// end if`, `// end for`) → the function is too long, extract methods
+
+### False Comments Are Defects
+
+A comment, test title or step label that the code contradicts is a defect, not a smell:
+a wrong one misleads more than none. Correct it or delete it. When you change code,
+check the comments and titles that describe it in the same change.
 
 ## Dead Code
 
@@ -363,9 +351,9 @@ Do not keep dead code "just in case." Version control exists for that.
 
 ### The Newspaper Metaphor
 
-Read a file top to bottom like a newspaper article. High-level summary at the top
-(public interface, component definition), details deeper down (private helpers, utility
-functions). Callers above callees.
+Read a file top to bottom like a newspaper article. High-level summary at the top (what
+the file exports), details deeper down (private helpers, utility functions). Callers
+above callees.
 
 ### Vertical Distance
 
@@ -387,9 +375,7 @@ The common thread: content that is inherently one unit where breaking it creates
 ### File Length
 
 Aim for files under 100 lines. Files over 200 lines almost certainly have multiple
-responsibilities and should be split. Files containing JSX/HTML templates are an
-exception — the template markup can push line counts up. The 100-line target applies
-primarily to the functional parts of the code (logic, handlers, services, utilities).
+responsibilities and should be split.
 
 ### Screaming Architecture
 
@@ -430,6 +416,32 @@ Duplication is acceptable when:
 
 Extract a shared abstraction after you see the same pattern THREE times. At that point,
 you understand what varies and what doesn't.
+
+### Find Before You Write
+
+Duplicate code costs twice: it rots, and every agent that reads it pays for it in
+context. Before writing a function, look for one that already does the job:
+
+```bash
+node src/cli.js src --compact      # exports, dependencies and dependents per file
+rg "distinct" src                  # who already does this?
+```
+
+If something close exists, use it or extend it. If you add a shared function, put it
+where the next agent will look for it: in a file named for what it does.
+
+## Hot Paths
+
+Performance may outrank the style rules above only in code that a measurement shows to
+be hot. Here that means work done for every file or every import. Reading and parsing a
+file costs far more than any loop, so look there first.
+
+Hot-path code still gets a good name, a short function and tests. Mark it with one
+comment saying why it is written that way, so nobody "cleans" it later:
+`// Hot path: runs for every file, <what was measured>.`
+
+Everything else follows the normal rules. "It might be slow" without a measurement is
+not a reason.
 
 ## SOLID at a Glance
 
@@ -501,20 +513,18 @@ correctly. An agent adding an import to an unsorted pile may put it anywhere.
 
 Group imports into sections, separated by a blank line, in this order:
 
-1. **Node built-ins** — `fs`, `path`, `http`, etc.
-2. **External packages** — `react`, `express`, `lodash`, etc.
+1. **Node built-ins** — `node:fs`, `node:path`, etc. (with the `node:` prefix)
+2. **External packages** — `acorn`, `@babel/parser`
 3. **Internal modules** — your own code, relative imports
 
 Within each group, sort alphabetically by module path. This makes imports scannable,
 keeps diffs clean, and makes duplicates obvious.
 
 ```javascript
-import fs from "fs"
-import path from "path"
+import { readFileSync } from 'node:fs'
 
-import express from "express"
-import jwt from "jsonwebtoken"
+import { Parser } from 'acorn'
 
-import { createUser } from "../users/userService.js"
-import { validateEmail } from "../shared/validators.js"
+import { distinct } from './distinct.js'
+import output from './output.js'
 ```

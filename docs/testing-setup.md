@@ -97,7 +97,7 @@ describe('scan', () => {
 - Mock at the boundary: stdout, stderr and the process. `cli-core.test.js` has a
   `fakeProcess` for `run`.
 - Don't mock the file system. Build a fixture.
-- Don't mock the parsers. Give them real source.
+- Don't mock the parsers. Give them real source, unless no real source can produce the case.
 - Never mock the module under test.
 
 ## Tests That Start a Process

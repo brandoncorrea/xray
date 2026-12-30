@@ -21,8 +21,9 @@ If any code path runs a scanned file — `import()`, `require`, `eval`, `new Fun
 ## 2. Reading Source Files
 
 - [ ] A file that doesn't parse gives a warning and the scan goes on: no crash, and no missing output for the other files
-- [ ] An import that leads outside the scanned directory is left out of the index, and the file it names is not read
-- [ ] No regular expression runs slowly on a long or hostile file name, pattern or line
+- [ ] An import that leads outside the scanned directory is left out of `dependencies`, and the file it names is not read. `reExports` lists each star source as it is written
+- [ ] A symbolic link to a file is read, even when the file is outside the scanned directory. A link to a directory is not followed
+- [ ] No regular expression or pattern expansion runs slowly on a long or hostile file name, pattern or line
 
 ## 3. Writing Output
 

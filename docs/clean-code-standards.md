@@ -33,8 +33,8 @@ not clean — it's wrong.
 
 ### Units
 
-Durations are milliseconds, and the name says so: `HANG_LIMIT_MS`. Anything with only
-one possible unit, such as a count of lines, needs none in its name.
+Durations are milliseconds, and the name says so: `HANG_LIMIT_MS`, in the tests. Anything
+with only one possible unit, such as a count of lines, needs none in its name.
 
 ## Functions
 
@@ -423,7 +423,7 @@ Duplicate code costs twice: it rots, and every agent that reads it pays for it i
 context. Before writing a function, look for one that already does the job:
 
 ```bash
-node src/cli.js src --compact      # exports, dependencies and dependents per file
+xray src --compact                 # exports, dependencies and dependents per file
 rg "distinct" src                  # who already does this?
 ```
 

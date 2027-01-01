@@ -125,4 +125,5 @@ npm test -- --changed           # Only tests affected by uncommitted changes
 npm run test:watch              # Watch mode
 npm run test:coverage           # Coverage
 npm run mutate                  # Mutation tests, with mutagen
+npm run check                   # Lint and layout, with Bun 1.5
 ```

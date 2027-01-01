@@ -395,6 +395,12 @@ This replaces ad-hoc `grep` and `find` commands with structured, reliable module
     # Dry Run mutation tests
     npm run mutate:dry
 
+    # Check the code style (needs Bun 1.5)
+    npm run check
+
+    # Fix the code style (needs Bun 1.5)
+    npm run lint:fix
+
 
 ### Release
 

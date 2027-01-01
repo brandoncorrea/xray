@@ -8,8 +8,8 @@ const WARNING_BY_KIND = {
   computed: `imports with a computed path cannot be followed, ${LISTS_MAY_BE_SHORT}`,
   missing: `some imports name no file that xray can find, ${LISTS_MAY_BE_SHORT}`,
   built:
-    "some imports name a built file whose source xray cannot find, " +
-    `${LISTS_MAY_BE_SHORT}`,
+    "some imports name a built file whose source " +
+    `xray cannot find, ${LISTS_MAY_BE_SHORT}`,
   unknown:
     "some imports name no package or alias that xray can find " +
     `in a package.json or a tsconfig.json, ${LISTS_MAY_BE_SHORT}`,

@@ -105,9 +105,7 @@ function readContent(path, onStep) {
 function entriesIn(path) {
   try {
     return readdirSync(path, { withFileTypes: true })
-  } catch {
-    return undefined
-  }
+  } catch {}
 }
 
 function isInstalled(name) {

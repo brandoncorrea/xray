@@ -75,7 +75,5 @@ function decoded(text) {
 function pathOfUrl(url) {
   try {
     return fileURLToPath(url)
-  } catch {
-    return undefined
-  }
+  } catch {}
 }

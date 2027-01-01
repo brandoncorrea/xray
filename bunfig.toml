@@ -9,9 +9,8 @@ ignorePatterns = ["*.md", "coverage/", "reports/", ".beads/", ".claude/"]
 [fmt.sortImports]
 groups = ["builtin", "external", ["internal", "parent", "sibling", "index"]]
 
-# Bun's default rules, and what docs/clean-code-standards.md asks for that
-# `bun lint --fix` can mend. What takes judgment, such as a vague name, is
-# for review.
+# Bun's default rules, and what docs/clean-code-standards.md asks for that a
+# linter can judge. What it cannot, such as a vague name, is for review.
 [lint]
 ignorePatterns = ["coverage/", "reports/", ".beads/", ".claude/"]
 
@@ -19,6 +18,7 @@ ignorePatterns = ["coverage/", "reports/", ".beads/", ".claude/"]
 "arrow-body-style" = ["error", "as-needed"]
 "eqeqeq" = "error"
 "curly" = ["error", "multi-line", "consistent"]
+"no-empty" = ["warn", { allowEmptyCatch = true }]
 "no-var" = "error"
 "object-shorthand" = ["error", "properties"]
 "prefer-const" = "error"

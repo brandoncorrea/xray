@@ -1,5 +1,6 @@
 import { createRequire } from "node:module"
 import { join } from "node:path"
+
 import { distinct } from "./distinct.js"
 import { readText } from "./fileSystem.js"
 import { isString } from "./isString.js"
@@ -64,8 +65,9 @@ function readSettings(path, parse) {
   try {
     return parse(readText(path))
   } catch (error) {
-    if (error.code !== "ENOENT" && error.code !== "ENOTDIR")
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
       warnOnce(path, error)
+    }
   }
 }
 

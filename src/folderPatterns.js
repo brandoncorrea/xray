@@ -35,8 +35,9 @@ export function createFolderFinder(root, onStep = () => {}) {
       onStep(STEPS_TO_MEET)
       place.met.add(folder.real)
       meetings.push({ folder, place })
-      if (place.isEnd && !found.has(folder.real))
+      if (place.isEnd && !found.has(folder.real)) {
         found.set(folder.real, folder.path)
+      }
     }
 
     // Looks only for names that the folder may have. That takes as many steps
@@ -45,12 +46,13 @@ export function createFolderFinder(root, onStep = () => {}) {
       if (!named.size) return
       const names = folder.alikeNames() ?? new Set(named.keys())
       onStep(Math.min(names.size, named.size))
-      for (const alike of names.intersection(named))
+      for (const alike of names.intersection(named)) {
         for (const { name, place } of named.get(alike)) {
           onStep()
           const subfolder = folder.named(name)
           if (subfolder) meet(subfolder, place)
         }
+      }
     }
 
     function meetSubfolders(folder, place) {
@@ -58,8 +60,9 @@ export function createFolderFinder(root, onStep = () => {}) {
       for (const { name, characters, isShown } of folder.subfolders()) {
         onStep()
         if (place.isDeep && isShown) meet(folder.named(name), place)
-        for (const { fits, place: next } of place.fitting)
+        for (const { fits, place: next } of place.fitting) {
           if (fits(characters, onStep)) meet(folder.named(name), next)
+        }
       }
     }
   }

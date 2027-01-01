@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { openSync, closeSync, existsSync, statSync } from "node:fs"
+import { closeSync, existsSync, openSync, statSync } from "node:fs"
 import { devNull } from "node:os"
 import { text } from "node:stream/consumers"
 import { setTimeout as wait } from "node:timers/promises"
@@ -153,8 +153,9 @@ function readUnlessClosed(stream) {
 }
 
 async function written(file, signal) {
-  while (!(existsSync(file) && statSync(file).size))
+  while (!(existsSync(file) && statSync(file).size)) {
     await wait(POLL_INTERVAL_MS, undefined, { signal })
+  }
 }
 
 // Gives the exit status, or fails when a signal ended xray

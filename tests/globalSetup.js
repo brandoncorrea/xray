@@ -16,9 +16,10 @@ export default function () {
   process.once("exit", removeFolder)
 
   return () => {
-    for (const [name, value] of before)
+    for (const [name, value] of before) {
       if (value === undefined) delete process.env[name]
       else process.env[name] = value
+    }
     process.removeListener("exit", removeFolder)
     removeFolder()
   }

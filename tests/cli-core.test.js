@@ -1,16 +1,18 @@
-import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeEach,
-  afterEach,
-  beforeAll,
-  afterAll
-} from "vitest"
-import { rmSync, readFileSync } from "node:fs"
+import { readFileSync, rmSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { Writable } from "node:stream"
+
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from "vitest"
+
 import { main, run } from "../src/cli-core.js"
 import output from "../src/output.js"
 import { shownPath } from "../src/shownPath.js"

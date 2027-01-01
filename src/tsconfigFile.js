@@ -1,5 +1,7 @@
 import { basename, dirname } from "node:path"
+
 import { createPathsMatcher, parseTsconfig } from "get-tsconfig"
+
 import { readText } from "./fileSystem.js"
 import { isString } from "./isString.js"
 import { parseJsonWithComments } from "./jsonWithComments.js"
@@ -43,11 +45,12 @@ function describeConfig(path, config) {
     ...(references.every(isString) ? [] : ["references"]),
     ...PATH_OPTIONS.filter(name => !isString(options[name] ?? ""))
   ]
-  if (odd.length)
+  if (odd.length) {
     output.error(
       `xray: warning: ${shownPath(path)}: what it has as ` +
         `${odd.join(", ")} is no path. xray leaves that out.\n`
     )
+  }
   const [rootDir, ...outputs] = PATH_OPTIONS.map(name =>
     isString(options[name]) ? options[name] : undefined
   )

@@ -1,4 +1,5 @@
 import { join, posix, resolve } from "node:path"
+
 import { sourcePathsOf } from "./buildOutput.js"
 import { isFile } from "./fileSystem.js"
 import { isNamed, readManifest } from "./manifest.js"

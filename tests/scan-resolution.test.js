@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest"
 import { existsSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+
+import { describe, expect, it } from "vitest"
+
 import { DEFAULTS } from "../src/config.js"
 import { scan } from "../src/scan.js"
 import { linkFile, setupFixture } from "./helpers/fixtures.js"
@@ -25,8 +27,9 @@ describe("scan on the file a path names", () => {
         ...contents
       })
       expect(index["src/main.js"].dependencies).toEqual(dependencies)
-      for (const file of dependencies.filter(file => index[file]))
+      for (const file of dependencies.filter(file => index[file])) {
         expect(index[file].dependents).toEqual(["src/main.js"])
+      }
       expect(warnings).toEqual([])
     })
   }
@@ -39,13 +42,14 @@ describe("scan on the file a path names", () => {
     ".mts",
     ".cts",
     ".json"
-  ])
+  ]) {
     testPath(
       `adds ${extension} to a path without an extension`,
       "./page",
       [`src/page${extension}`],
       [`src/page${extension}`]
     )
+  }
 
   testPath(
     "lists each file an extension leads to, since the reader chooses",
@@ -86,13 +90,14 @@ describe("scan on the file a path names", () => {
   for (const [source, script] of [
     [".mts", ".mjs"],
     [".cts", ".cjs"]
-  ])
+  ]) {
     testPath(
       `takes ./page${source} for page${script} when there is no source`,
       `./page${source}`,
       [`src/page${script}`],
       [`src/page${script}`]
     )
+  }
   testPath(
     "takes ./page.ts for that file alone",
     "./page.ts",
@@ -325,11 +330,12 @@ describe("scan on the file a path names", () => {
       "toString.js": "",
       "__proto__.js": ""
     })
-    for (const name of ["constructor", "toString", "__proto__"])
+    for (const name of ["constructor", "toString", "__proto__"]) {
       expect(index[`${name}.js`]).toMatchObject({
         dependents: ["main.js"],
         lines: 0
       })
+    }
     expect(index["main.js"].dependencies).toEqual([
       "constructor.js",
       "toString.js",

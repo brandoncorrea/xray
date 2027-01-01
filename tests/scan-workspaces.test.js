@@ -1,6 +1,8 @@
-import { describe, it, expect } from "vitest"
 import { mkdirSync, rmSync, symlinkSync } from "node:fs"
 import { basename, join } from "node:path"
+
+import { describe, expect, it } from "vitest"
+
 import { DEFAULTS } from "../src/config.js"
 import { scan } from "../src/scan.js"
 import { setupFixture } from "./helpers/fixtures.js"
@@ -64,10 +66,11 @@ describe("scan on a workspace", () => {
     testFollows("follows a package named by its own folder", {
       "package.json": '{ "workspaces": ["./packages/tools"] }'
     })
-    for (const pattern of [".\\packages\\*", "/packages/*"])
+    for (const pattern of [".\\packages\\*", "/packages/*"]) {
       testFollows(`takes ${pattern} for packages/*, as npm does`, {
         "package.json": JSON.stringify({ workspaces: [pattern] })
       })
+    }
     testFollows("reads a package.json that starts with a byte order mark", {
       "package.json": `\uFEFF${ROOT}`
     })
@@ -167,11 +170,12 @@ describe("scan on a workspace", () => {
       "a byte order mark": "\uFEFFpackages:\n  - packages/*\n",
       "a name for the list": "all: &all [packages/*]\npackages: *all\n"
     }
-    for (const [form, yaml] of Object.entries(pnpmLists))
+    for (const [form, yaml] of Object.entries(pnpmLists)) {
       testFollows(`follows pnpm-workspace.yaml: ${form}`, {
         "package.json": "{}",
         "pnpm-workspace.yaml": yaml
       })
+    }
 
     it("leaves out what a pattern with ! takes away", () => {
       const { index, warnings } = scanProject(
@@ -523,13 +527,14 @@ describe("scan on a workspace", () => {
       )
       expect(index["main.js"].dependencies).toEqual(["old/spade.js"])
     })
-    for (const range of ["workspace:@garden/tools@*", "npm:@garden/tools@^1"])
+    for (const range of ["workspace:@garden/tools@*", "npm:@garden/tools@^1"]) {
       testFollows(`follows ${range} to the package under another name`, {
         [MAIN]: "import 'toolbox/spade'\n",
         "apps/web/package.json": manifest("@garden/web", {
           dependencies: { toolbox: range }
         })
       })
+    }
 
     testFollows("follows such a name to a package without a scope", {
       [MAIN]: "import 'toolbox/spade'\n",
@@ -540,7 +545,7 @@ describe("scan on a workspace", () => {
         exports: { "./*": "./src/*.ts" }
       })
     })
-    for (const range of ["npm:hoe@^1", "file:hoe.tgz"])
+    for (const range of ["npm:hoe@^1", "file:hoe.tgz"]) {
       it(`leaves ${range} to those who install it`, () => {
         const { index, warnings } = scanProject({
           "package.json": manifest("web", { dependencies: { toolbox: range } }),
@@ -550,6 +555,7 @@ describe("scan on a workspace", () => {
         expect(index["main.js"].dependencies).toEqual([])
         expect(warnings).toEqual([])
       })
+    }
 
     // A patch, as Yarn writes one, names what it changes further on
     it("leaves a patched package to those who install it", () => {
@@ -567,7 +573,7 @@ describe("scan on a workspace", () => {
       expect(warnings).toEqual([])
     })
 
-    for (const start of ["file:", "link:", "portal:", "workspace:", ""])
+    for (const start of ["file:", "link:", "portal:", "workspace:", ""]) {
       it(`follows a dependency on ${start}../a-folder, without a workspace`, () => {
         const { index, warnings } = scanProject({
           "web/package.json": manifest("web", {
@@ -582,6 +588,7 @@ describe("scan on a workspace", () => {
         expect(index["web/main.js"].dependencies).toEqual(["tools/hoe/hoe.js"])
         expect(warnings).toEqual([])
       })
+    }
   })
 
   it("follows a dependency on a folder with an @ in its path", () => {
@@ -638,13 +645,14 @@ describe("scan on a workspace", () => {
       }
     }
 
-    for (const folder of ["web/node_modules", "node_modules"])
+    for (const folder of ["web/node_modules", "node_modules"]) {
       it(`follows a link in ${folder} to a package of the project`, () => {
         const index = scanInstalled({}, `${folder}/hoe`)
         expect(index["web/src/main.js"].dependencies).toEqual([
           "tools/hoe/hoe.js"
         ])
       })
+    }
 
     it("follows a link to a folder without a package.json", () => {
       const index = scanInstalled(
@@ -817,7 +825,7 @@ describe("scan on a workspace", () => {
       "esm",
       "cjs",
       "es"
-    ])
+    ]) {
       testPackage(
         `lists the source of a file built into ${folder}/`,
         { exports: { "./*": `./${folder}/*.js` } },
@@ -825,6 +833,7 @@ describe("scan on a workspace", () => {
         "@garden/tools/spade",
         ["src/spade.ts"]
       )
+    }
     testPackage(
       "lists the built file as well when it is there",
       {
@@ -890,7 +899,7 @@ describe("scan on a workspace", () => {
       ["index.ts"],
       compiled({ outDir: "compiled" })
     )
-    for (const name of ["tsconfig.build.json", "tsconfig-cjs.json"])
+    for (const name of ["tsconfig.build.json", "tsconfig-cjs.json"]) {
       testPackage(
         `reads outDir from ${name}`,
         { main: "./compiled/index.js" },
@@ -902,7 +911,8 @@ describe("scan on a workspace", () => {
             '{ "compilerOptions": { "outDir": "compiled" } }'
         }
       )
-    for (const name of ["my-tsconfig.json", "tsconfig.json.old"])
+    }
+    for (const name of ["my-tsconfig.json", "tsconfig.json.old"]) {
       testPackage(
         `reads no outDir from ${name}`,
         { main: "./compiled/index.js" },
@@ -914,7 +924,8 @@ describe("scan on a workspace", () => {
             '{ "compilerOptions": { "outDir": "compiled" } }'
         }
       )
-    for (const folder of ["src/build", "builder"])
+    }
+    for (const folder of ["src/build", "builder"]) {
       testPackage(
         `misses no source for a file in ${folder}/, where no build writes`,
         { exports: { node: `./${folder}/gone.js`, default: "./start.js" } },
@@ -922,6 +933,7 @@ describe("scan on a workspace", () => {
         "@garden/tools",
         ["start.js"]
       )
+    }
     testPackage(
       "finds no source for a file outside outDir",
       { main: "./compiled/index.js" },
@@ -980,7 +992,7 @@ describe("scan on a workspace", () => {
       "@garden/tools",
       ["src/index.ts"]
     )
-    for (const folder of ["tools/dist", "tools/lib", "distance", "library"])
+    for (const folder of ["tools/dist", "tools/lib", "distance", "library"]) {
       testPackage(
         `takes ${folder} for no output folder`,
         { main: `./${folder}/spade.js` },
@@ -988,6 +1000,7 @@ describe("scan on a workspace", () => {
         "@garden/tools",
         [`${folder}/spade.js`]
       )
+    }
     testPackage(
       "finds a source that is in no folder of its own",
       { main: "./dist/spade.js" },
@@ -1030,7 +1043,7 @@ describe("scan on a workspace", () => {
         for (const [when, built] of [
           ["before", []],
           ["after", files]
-        ])
+        ]) {
           it(`${name}, ${when} the build`, () => {
             const { warnings } = scanProject({
               "package.json": ROOT,
@@ -1048,6 +1061,7 @@ describe("scan on a workspace", () => {
                 : `${MISSING}@garden/tools in ${MAIN}\n`
             ])
           })
+        }
       }
 
       testLost("named by main", { main: "./dist/index.js" }, ["dist/index.js"])
@@ -1135,7 +1149,7 @@ describe("scan on a workspace", () => {
         "@garden/tools",
         ["ts5/start.d.ts"]
       )
-      for (const field of ["typings", "main"])
+      for (const field of ["typings", "main"]) {
         testPackage(
           `follows it for ${field}`,
           {
@@ -1146,6 +1160,7 @@ describe("scan on a workspace", () => {
           "@garden/tools",
           ["ts5/spade.d.ts"]
         )
+      }
       testPackage(
         "follows it for typings before types, as TypeScript does",
         {

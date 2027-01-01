@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs"
 import { extname, join } from "node:path"
+
 import output from "./output.js"
 import { shownPath } from "./shownPath.js"
 
@@ -41,9 +42,11 @@ function walk(baseDir, folder, excludeRegExp) {
   for (const entry of entriesIn(baseDir, folder)) {
     const path = folder + entry.name
     if (entry.isDirectory()) {
-      if (isWalked(entry.name, `${path}/`, excludeRegExp))
-        for (const file of walk(baseDir, `${path}/`, excludeRegExp))
+      if (isWalked(entry.name, `${path}/`, excludeRegExp)) {
+        for (const file of walk(baseDir, `${path}/`, excludeRegExp)) {
           files.push(file)
+        }
+      }
     } else {
       files.push(path)
     }
@@ -88,7 +91,8 @@ function toExcludeRegExp(exclusion) {
 // How many files there are of each kind that holds imports
 export function countByKind(files) {
   const counts = {}
-  for (const kind of files.map(file => extname(file)))
+  for (const kind of files.map(file => extname(file))) {
     if (IMPORTING_KINDS.includes(kind)) counts[kind] = (counts[kind] ?? 0) + 1
+  }
   return counts
 }

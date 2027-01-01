@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
 import { writtenOut } from "../src/braceLists.js"
 import { writtenPatterns } from "../src/writtenPatterns.js"
 

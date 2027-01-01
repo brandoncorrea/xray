@@ -1,7 +1,7 @@
 import {
   linkSync,
-  mkdtempSync,
   mkdirSync,
+  mkdtempSync,
   symlinkSync,
   writeFileSync
 } from "node:fs"

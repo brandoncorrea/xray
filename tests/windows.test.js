@@ -1,13 +1,14 @@
 import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeAll,
   afterAll,
+  afterEach,
+  beforeAll,
   beforeEach,
-  afterEach
+  describe,
+  expect,
+  it,
+  vi
 } from "vitest"
+
 import { main } from "../src/cli-core.js"
 import output from "../src/output.js"
 
@@ -166,7 +167,7 @@ describe("xray on Windows", () => {
     "C:\\garden\\src\\lib\\rake.ts",
     "C:/garden/src/lib/rake.ts",
     "c:\\garden\\src\\lib\\rake.ts"
-  ])
+  ]) {
     it(`takes ${path} for src/lib/rake.ts`, async () => {
       const { status, written: dependents } = await ask(
         "C:\\garden",
@@ -177,6 +178,7 @@ describe("xray on Windows", () => {
       expect(status).toBe(0)
       expect(dependents).toEqual(["src/main.ts"])
     })
+  }
 
   for (const folder of [
     "src\\lib",

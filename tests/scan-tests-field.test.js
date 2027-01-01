@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
 import { isFile, isFolder } from "../src/fileSystem.js"
 import { filterIndex } from "../src/filter.js"
 import { scanProject } from "./helpers/scanning.js"

@@ -2,7 +2,9 @@ import { spawn } from "node:child_process"
 import { realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { json } from "node:stream/consumers"
+
 import ts from "typescript"
+
 import { remembering } from "../../src/remembering.js"
 
 // The conditions that choose among the targets of exports and imports

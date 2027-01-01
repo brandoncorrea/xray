@@ -36,8 +36,9 @@ export function targetsOf(targetByKey, key) {
 // to Node its * stands for one character or more.
 function entriesFor(targetByKey, key) {
   // Only a pattern fills in the *, so here it stands for itself
-  if (Object.hasOwn(targetByKey, key))
+  if (Object.hasOwn(targetByKey, key)) {
     return [{ target: targetByKey[key], match: "*" }]
+  }
   const patterns = Object.keys(targetByKey)
     .filter(it => matchesPattern(it, key))
     .sort(compareSpecificity)

@@ -43,5 +43,7 @@ function statOrNothing(path) {
   try {
     // Most paths tried are not there, and an error for each is slow to make
     return statSync(path, { throwIfNoEntry: false })
-  } catch {}
+  } catch {
+    return undefined
+  }
 }

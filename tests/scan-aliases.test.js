@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest"
+import { describe, expect, it } from "vitest"
+
 import { scanProject } from "./helpers/scanning.js"
 
 const UNKNOWN =
@@ -16,8 +17,9 @@ function testImport(name, specifier, files, dependencies) {
       ...files
     })
     expect(index["src/main.ts"].dependencies).toEqual(dependencies)
-    for (const file of dependencies.filter(file => index[file]))
+    for (const file of dependencies.filter(file => index[file])) {
       expect(index[file].dependents).toEqual(["src/main.ts"])
+    }
     expect(warnings).toEqual([])
   })
 }
@@ -316,7 +318,7 @@ describe("scan on the # names of a package.json's imports", () => {
   for (const [name, compilerOptions] of Object.entries({
     baseUrl: { baseUrl: "." },
     "an alias for every name": { paths: { "*": ["./src/*"] } }
-  }))
+  })) {
     testImport(
       `follows a name with ${name}`,
       "#lib/price",
@@ -332,6 +334,7 @@ describe("scan on the # names of a package.json's imports", () => {
       },
       ["lib/price.ts"]
     )
+  }
   testImport(
     "follows a name with a query",
     "#lib/price.svg?raw",

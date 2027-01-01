@@ -1,8 +1,10 @@
-import { describe, it, expect, afterEach } from "vitest"
 import { rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
-import { scan } from "../src/scan.js"
+
+import { afterEach, describe, expect, it } from "vitest"
+
 import { DEFAULTS, loadConfig } from "../src/config.js"
+import { scan } from "../src/scan.js"
 import { setupFixture } from "./helpers/fixtures.js"
 
 function defaults() {

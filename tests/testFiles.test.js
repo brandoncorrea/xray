@@ -1,7 +1,9 @@
-import { describe, it, expect, afterEach } from "vitest"
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+
+import { afterEach, describe, expect, it } from "vitest"
+
 import { createTestFinder, testFileMatcher } from "../src/testFiles.js"
 
 function setupTempProject(structure) {

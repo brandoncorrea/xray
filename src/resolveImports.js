@@ -1,4 +1,5 @@
 import { dirname, join } from "node:path"
+
 import { distinct } from "./distinct.js"
 import { isFile } from "./fileSystem.js"
 import { createImportLocator } from "./locateImport.js"
@@ -32,8 +33,9 @@ export function createImportResolver(baseDir, isScanned) {
       targets.push(...named.filter(isInside))
       if (problem) problems.push({ kind: problem, specifier })
       // A file that is not there is nowhere, wherever its path leads
-      if (problem !== "missing" && !named.every(isInside))
+      if (problem !== "missing" && !named.every(isInside)) {
         problems.push({ kind: "outside", specifier })
+      }
     }
     return { targets: distinct(targets), problems }
   }

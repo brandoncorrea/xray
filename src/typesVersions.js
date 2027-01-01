@@ -1,4 +1,5 @@
 import { posix } from "node:path"
+
 import { isString } from "./isString.js"
 import { typedMainOf } from "./manifest.js"
 import { targetsOf } from "./packageExports.js"

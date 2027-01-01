@@ -1,5 +1,6 @@
 import { mkdirSync, symlinkSync } from "node:fs"
 import { dirname, join } from "node:path"
+
 import { setupFixture } from "./fixtures.js"
 
 const FILES = [
@@ -162,17 +163,20 @@ export function setupLayout(seed) {
   for (const name of ["tools", "shed", "app"]) {
     const folder = `packages/${name}`
     files[`${folder}/package.json`] = JSON.stringify(drawManifest(name))
-    for (const file of someOf(FILES, 3))
+    for (const file of someOf(FILES, 3)) {
       files[`${folder}/${file}`] = file.endsWith(".json") ? "{}" : "export {}"
+    }
   }
-  if (chance(2))
+  if (chance(2)) {
     files["packages/app/tsconfig.json"] = JSON.stringify(drawTsconfig())
+  }
   const root = setupFixture({
     ...files,
     ...Object.fromEntries(IMPORTERS.map(it => [it, ""]))
   })
-  for (const name of ["tools", "shed", "app"])
+  for (const name of ["tools", "shed", "app"]) {
     link(root, `packages/${name}`, `node_modules/@plot/${name}`)
+  }
   link(root, "packages/tools", "packages/app/node_modules/spades")
   return root
 

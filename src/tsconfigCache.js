@@ -13,8 +13,9 @@ export function cacheForOneConfig(shared) {
   return {
     get(key) {
       lookups++
-      if (lookups > MOST_LOOKUPS)
+      if (lookups > MOST_LOOKUPS) {
         throw new Error("It extends others in too many ways.")
+      }
       const isGivenAgain = extended.has(key)
       // The first is the config it starts from. Given again, that one leads
       // get-tsconfig round the circle, which is an error.

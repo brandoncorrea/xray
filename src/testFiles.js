@@ -1,4 +1,5 @@
 import { basename, extname, join } from "node:path"
+
 import { writtenOut } from "./braceLists.js"
 import { isFile, isFolder } from "./fileSystem.js"
 import { remembering } from "./remembering.js"
@@ -60,11 +61,12 @@ function withoutBraces(testPatterns) {
     const written = writtenOut(lists)
       .take(MOST_PATTERNS + 1)
       .toArray()
-    if (written.length > MOST_PATTERNS)
+    if (written.length > MOST_PATTERNS) {
       throw new Error(
         `The test pattern ${pattern} stands for more than ` +
           `${MOST_PATTERNS} patterns. Write fewer lists in braces.`
       )
+    }
     return written
   })
 }
@@ -100,7 +102,7 @@ function foldersHolding(file) {
   const names = file.split("/").slice(0, -1)
   return [
     "",
-    ...names.map((_, index) => names.slice(0, index + 1).join("/") + "/")
+    ...names.map((_, index) => `${names.slice(0, index + 1).join("/")}/`)
   ]
 }
 

@@ -1,6 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { rmSync } from "node:fs"
 import { dirname, relative } from "node:path"
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+
 import { realPath } from "../src/fileSystem.js"
 import { createImportLocator } from "../src/locateImport.js"
 import { shownPath } from "../src/shownPath.js"

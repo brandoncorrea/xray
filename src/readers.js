@@ -1,4 +1,5 @@
 import { extname } from "node:path"
+
 import { distinct } from "./distinct.js"
 import { mainTargetsOf, typedMainOf } from "./manifest.js"
 import { isDeclaration, isTypeScriptSource } from "./specifiers.js"
@@ -106,8 +107,9 @@ export function firstFound(places, reader) {
 // The files the reader takes a path for, when it is not for a folder
 export function filesAt(path, reader, isFile) {
   // Nobody takes a .ts that is there for anything else
-  if ((reader.takesAsIs || isTypeScriptSource(path)) && isFile(path))
+  if ((reader.takesAsIs || isTypeScriptSource(path)) && isFile(path)) {
     return [path]
+  }
   const extension = extensionOf(path)
   const replaced =
     extension &&

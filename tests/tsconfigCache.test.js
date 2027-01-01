@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, afterEach } from "vitest"
-import { parseTsconfig } from "get-tsconfig"
 import { rmSync } from "node:fs"
 import { join } from "node:path"
+
+import { parseTsconfig } from "get-tsconfig"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
 import { cacheForOneConfig } from "../src/tsconfigCache.js"
 import { setupFixture } from "./helpers/fixtures.js"
 import { scanProject } from "./helpers/scanning.js"
@@ -15,8 +17,9 @@ function chainOfTwos(length, name) {
   const files = {
     [`${length}/${name}`]: config([], { paths: { "@/*": ["../src/*"] } })
   }
-  for (let index = 1; index < length; index++)
+  for (let index = 1; index < length; index++) {
     files[`${index}/${name}`] = config(Array(2).fill(`../${index + 1}/${name}`))
+  }
   return { ...files, "tsconfig.json": config(Array(2).fill(`./1/${name}`)) }
 }
 

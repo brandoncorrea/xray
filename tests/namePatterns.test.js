@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest"
+import { describe, expect, it } from "vitest"
+
 import { charactersOf, readNamePattern } from "../src/namePatterns.js"
 
 const NAMES = [
@@ -218,7 +219,7 @@ describe("readNamePattern", () => {
     })
 
     it("reads 100 groups in each other, and all beyond for text", () => {
-      const inGroups = count => "@(".repeat(count) + "a?" + ")".repeat(count)
+      const inGroups = count => `${"@(".repeat(count)}a?${")".repeat(count)}`
       expect(fitsOf(inGroups(100))("ab")).toBe(true)
       expect(fitsOf(inGroups(101))("ab")).toBe(false)
       expect(fitsOf(inGroups(101))("@(ab)")).toBe(true)

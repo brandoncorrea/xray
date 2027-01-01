@@ -1,10 +1,10 @@
-import { createTestFinder, testFileMatcher } from "./testFiles.js"
-import { buildGraph } from "./graph.js"
 import { distinct } from "./distinct.js"
+import { buildGraph } from "./graph.js"
 import { remembering } from "./remembering.js"
 import { typedFolder } from "./scanPaths.js"
 import { warnOfNarrowScope } from "./scanScope.js"
 import { warnOfShortfalls, warnOfUnreadFiles } from "./shortfalls.js"
+import { createTestFinder, testFileMatcher } from "./testFiles.js"
 
 export function scan(directory, options, config) {
   const merged = mergeOptions(directory, options, config)
@@ -39,8 +39,9 @@ function buildIndex(baseDir, graph, testPatterns) {
       graph.dependents(file).filter(isTestFile)
     ).sort()
   const index = {}
-  for (const file of graph.files())
+  for (const file of graph.files()) {
     index[file] = compileFileInfo(graph, testsOf, file)
+  }
   return index
 }
 

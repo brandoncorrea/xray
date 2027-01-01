@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from "vitest"
 import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs"
 import { basename, join, relative, sep } from "node:path"
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
 import { createFolderFinder } from "../src/folderPatterns.js"
 import { shownPath } from "../src/shownPath.js"
 import { setupFixture } from "./helpers/fixtures.js"
@@ -21,8 +23,9 @@ describe("createFolderFinder", () => {
   beforeAll(() => {
     top = setupFixture({ "shop/file.js": "" })
     root = join(top, "shop")
-    for (const folder of FOLDERS)
+    for (const folder of FOLDERS) {
       mkdirSync(join(top, folder), { recursive: true })
+    }
     symlinkSync(join(root, "libs"), join(root, "apps/link"), "junction")
   })
 
@@ -157,10 +160,11 @@ describe("createFolderFinder", () => {
       for (const patterns of [
         ["a/link", "b/link/c"],
         ["b/link/c", "a/link"]
-      ])
+      ]) {
         expect([...createFolderFinder(woods)(patterns).values()]).toEqual([
           join(woods, "a/link")
         ])
+      }
     } finally {
       rmSync(woods, { recursive: true, force: true })
     }

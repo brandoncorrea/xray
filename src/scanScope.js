@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+
 import { foldersUpFrom, isFile } from "./fileSystem.js"
 import output from "./output.js"
 import { shownPath } from "./shownPath.js"
@@ -9,18 +10,20 @@ import { isWorkspaceRoot } from "./workspace.js"
 // scan
 export function warnOfNarrowScope(directory, include) {
   const project = enclosingProject(directory)
-  if (project !== directory)
+  if (project !== directory) {
     output.error(
       `xray: warning: only files in ${shownPath(directory)} are read. ` +
         `Files elsewhere in ${shownPath(project)} that import them, and their tests, ` +
         `are not listed. To list them, scan ${shownPath(project)}.\n`
     )
-  if (include.length)
+  }
+  if (include.length) {
     output.error(
       "xray: warning: include leaves out all but " +
         `${include.join(", ")}. Files elsewhere that import what is listed ` +
         "are not listed.\n"
     )
+  }
 }
 
 // The git repository around the folder. Without one, the workspace, or the

@@ -1,12 +1,14 @@
-import { writeFileSync, mkdtempSync, rmSync } from "node:fs"
-import { join } from "node:path"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { join } from "node:path"
+
 import { Parser } from "acorn"
-import { describe, it, expect, vi } from "vitest"
-import { analyzeFile, selectParser, jsxParser } from "../src/parser.js"
-import { tsxParser, typescriptParser } from "../src/typescriptParsers.js"
+import { describe, expect, it, vi } from "vitest"
+
 import output from "../src/output.js"
+import { analyzeFile, jsxParser, selectParser } from "../src/parser.js"
 import { shownPath } from "../src/shownPath.js"
+import { tsxParser, typescriptParser } from "../src/typescriptParsers.js"
 
 function makeTempDir() {
   return mkdtempSync(join(tmpdir(), "xray-exports-"))

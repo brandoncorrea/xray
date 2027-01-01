@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest"
+import { describe, expect, it } from "vitest"
+
 import { exportTargets, importTargets } from "../src/packageExports.js"
 
 describe("exportTargets", () => {
@@ -140,13 +141,14 @@ describe("exportTargets", () => {
     for (const [order, [first, second]] of [
       ["short to long", ["./x*js", "./x*.js"]],
       ["long to short", ["./x*.js", "./x*js"]]
-    ])
+    ]) {
       testTargets(
         `prefers it when they are written ${order}`,
         { [first]: `./${first.length}/*`, [second]: `./${second.length}/*` },
         "./xa.js",
         ["./7/a"]
       )
+    }
     testTargets(
       "does not fall back when the best pattern shuts it out",
       { "./*": "./src/*.ts", "./internal/*": null },

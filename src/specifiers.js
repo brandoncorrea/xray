@@ -1,6 +1,7 @@
 import { isBuiltin } from "node:module"
 import { isAbsolute, join } from "node:path"
 import { fileURLToPath } from "node:url"
+
 import { distinct } from "./distinct.js"
 import { withSlashes } from "./scanPaths.js"
 
@@ -74,5 +75,7 @@ function decoded(text) {
 function pathOfUrl(url) {
   try {
     return fileURLToPath(url)
-  } catch {}
+  } catch {
+    return undefined
+  }
 }

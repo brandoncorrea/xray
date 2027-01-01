@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest"
+import { describe, expect, it } from "vitest"
+
 import { scanProject } from "./helpers/scanning.js"
 
 describe("scan on part of a project", () => {
@@ -149,10 +150,11 @@ describe("scan on part of a project", () => {
 
   it("excludes a folder however the config writes it", () => {
     const files = { "src/a.js": "", "dist/a.js": "" }
-    for (const folder of ["dist", "./dist/", "dist\\"])
+    for (const folder of ["dist", "./dist/", "dist\\"]) {
       expect(
         Object.keys(scanProject(files, { config: { exclude: [folder] } }).index)
       ).toEqual(["src/a.js"])
+    }
   })
 
   it("says nothing when only the paths of the files are wanted", () => {

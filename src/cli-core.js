@@ -1,13 +1,14 @@
 import { writeFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { createRequire } from "node:module"
+import { resolve } from "node:path"
 import { Writable } from "node:stream"
+
 import { parseArgs } from "./args.js"
+import { loadConfig } from "./config.js"
 import { isFile } from "./fileSystem.js"
 import { filterIndex } from "./filter.js"
 import { findScannedFile } from "./findScannedFile.js"
 import output from "./output.js"
-import { loadConfig } from "./config.js"
 import { scan } from "./scan.js"
 import { withSlashes } from "./scanPaths.js"
 import { shownPath } from "./shownPath.js"
@@ -111,7 +112,7 @@ export async function main(argv, { write = defaultWrite } = {}) {
   try {
     args = parseArgs(argv)
   } catch (err) {
-    output.error(err.message + "\n")
+    output.error(`${err.message}\n`)
     return 1
   }
   if (args.unknown.length) {
@@ -127,8 +128,8 @@ export async function main(argv, { write = defaultWrite } = {}) {
     )
     return 1
   }
-  if (args.help) write(HELP + "\n")
-  else if (args.version) write(getVersion() + "\n")
+  if (args.help) write(`${HELP}\n`)
+  else if (args.version) write(`${getVersion()}\n`)
   else return doScan(args, write)
   return 0
 }
@@ -179,7 +180,7 @@ function reportUnknownFile(path, directory) {
 function writeOutput(data, args, write) {
   const indent = shouldPrettyPrint(args) ? 2 : undefined
   const sorted = sortResult(data, args)
-  const json = JSON.stringify(sorted, null, indent) + "\n"
+  const json = `${JSON.stringify(sorted, null, indent)}\n`
   return writeOrReportFailure(json, args.output, write)
 }
 
@@ -226,7 +227,7 @@ function queriesIn(args) {
 
 function normalizeFlag(flag) {
   const normal = flag.replace(/([A-Z])/, "-$1").toLowerCase()
-  return "--" + normal
+  return `--${normal}`
 }
 
 function sortKeys(obj) {

@@ -10,10 +10,13 @@ export function* writtenOut(pattern) {
   while (begun.length) {
     const { start, entries } = begun.at(-1)
     const { value: rest, done } = entries.next()
-    if (done) begun.pop()
-    else if (rest.entries)
+    if (done) {
+      begun.pop()
+    } else if (rest.entries) {
       begun.push({ start: start + rest.text, entries: rest.entries() })
-    else yield start + rest.text
+    } else {
+      yield start + rest.text
+    }
   }
 }
 
@@ -56,8 +59,9 @@ function listsIn(pieces) {
     if (piece !== "}" || !open.length) return
     const marks = [...open.pop(), index]
     const range = marks[0] + 2 === index && pieces[index - 1].match(RANGE)
-    if (range || marks.length > 2)
+    if (range || marks.length > 2) {
       marks.forEach(mark => lists.set(mark, { range }))
+    }
   })
   return lists
 }

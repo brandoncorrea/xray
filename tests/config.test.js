@@ -1,8 +1,10 @@
-import { describe, it, expect } from "vitest"
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs"
-import { join } from "node:path"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { loadConfig, DEFAULTS } from "../src/config.js"
+import { join } from "node:path"
+
+import { describe, expect, it } from "vitest"
+
+import { DEFAULTS, loadConfig } from "../src/config.js"
 
 function writeConfig(dir, content) {
   writeFileSync(join(dir, "xray.config.js"), content)
@@ -19,7 +21,7 @@ function rmdir(dir) {
 async function loadConfigFromFile(content) {
   const dir = makeTempDir()
   try {
-    if (content != null) writeConfig(dir, content)
+    if (content !== undefined) writeConfig(dir, content)
     return await loadConfig(dir)
   } finally {
     rmdir(dir)

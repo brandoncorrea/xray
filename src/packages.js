@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path"
+
 import { foldersUpFrom, isFolder, isOurs, realPath } from "./fileSystem.js"
 import { dependencyRange, mainTargetsOf, readManifest } from "./manifest.js"
 import { exportTargets, importTargets } from "./packageExports.js"
@@ -22,10 +23,11 @@ export function createPackages() {
     targetsOf(folder, subpath) {
       const manifest = manifestOf(folder) ?? {}
       const typed = typesVersionTargets(manifest, subpath)
-      if (manifest.exports)
+      if (manifest.exports) {
         return {
           targets: [...typed, ...exportTargets(manifest.exports, subpath)]
         }
+      }
       return subpath === "."
         ? { targets: typed, mainTargets: mainTargetsOf(manifest) }
         : { targets: [...typed, subpath] }
@@ -93,8 +95,9 @@ export function createPackages() {
 function folderIn(range, folder) {
   const [protocol] = range.split(":")
   const path = range.slice(protocol.length + 1)
-  if (["file", "link", "portal"].includes(protocol))
+  if (["file", "link", "portal"].includes(protocol)) {
     return resolve(folder, path)
+  }
   return pathGiven(protocol === "workspace" ? path : range, folder)
 }
 

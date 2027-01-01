@@ -74,11 +74,12 @@ function overMany(element, row) {
   const isNew = firstTimes(row)
   return ends => {
     const starts = []
-    for (const end of ends)
+    for (const end of ends) {
       for (let start = end; isNew(start); start--) {
         starts.push(start)
         if (start === 0 || !row.isTaken(element, start - 1)) break
       }
+    }
     return starts
   }
 }

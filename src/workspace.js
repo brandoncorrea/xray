@@ -1,11 +1,12 @@
 import { join } from "node:path"
+
 import { isFile } from "./fileSystem.js"
 import { createFolderFinder } from "./folderPatterns.js"
 import { isString } from "./isString.js"
 import { readLernaConfig, readManifest, readPnpmWorkspace } from "./manifest.js"
 import output from "./output.js"
 import { withSlashes } from "./scanPaths.js"
-import { LISTS_MAY_BE_SHORT, listPlaces } from "./shortfalls.js"
+import { listPlaces, LISTS_MAY_BE_SHORT } from "./shortfalls.js"
 import { shownPath } from "./shownPath.js"
 import { createStepCounter, TooManySteps } from "./stepCounter.js"
 import { writtenPatterns } from "./writtenPatterns.js"
@@ -50,9 +51,10 @@ function memberFolders(root) {
 }
 
 function follow({ isTakenAway }, folders, members) {
-  for (const [realPath, folder] of folders)
+  for (const [realPath, folder] of folders) {
     if (isTakenAway) members.delete(realPath)
     else members.set(realPath, folder)
+  }
 }
 
 function warnOfLeftOut(root, leftOut) {

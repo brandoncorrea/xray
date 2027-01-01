@@ -1,15 +1,17 @@
-import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeAll,
-  afterAll,
-  beforeEach,
-  afterEach
-} from "vitest"
 import { existsSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
+
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from "vitest"
+
 import { main } from "../src/cli-core.js"
 import output from "../src/output.js"
 import { shownPath } from "../src/shownPath.js"

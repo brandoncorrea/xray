@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs"
 import { join, sep } from "node:path"
+
 import { isFolder, realPath } from "./fileSystem.js"
 import { charactersOf } from "./namePatterns.js"
 import { remembering } from "./remembering.js"
@@ -104,7 +105,9 @@ function readContent(path, onStep) {
 function entriesIn(path) {
   try {
     return readdirSync(path, { withFileTypes: true })
-  } catch {}
+  } catch {
+    return undefined
+  }
 }
 
 function isInstalled(name) {

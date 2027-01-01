@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
 import { DEFAULTS } from "../src/config.js"
 import { createFolderFinder } from "../src/folderPatterns.js"
 import { createImportLocator } from "../src/locateImport.js"
@@ -44,12 +45,13 @@ describe("scan beside an odd file", () => {
     ["./src"],
     "src",
     [{ path: 5 }]
-  ])
+  ]) {
     testConfig(
       `takes the references ${JSON.stringify(references)} for a mistake`,
       { references },
       noPath("references")
     )
+  }
   testConfig(
     "takes references: false for a mistake",
     { references: false },
@@ -65,7 +67,7 @@ describe("scan beside an odd file", () => {
     compilerOptions: { outDir: null }
   })
 
-  for (const text of ['{ "extends": "gone" }', '{ "extends": "gone", '])
+  for (const text of ['{ "extends": "gone" }', '{ "extends": "gone", ']) {
     it(`reads the rest beside a tsconfig.json with ${text}`, () => {
       const { index, warnings } = scanProject({
         ...goodFiles,
@@ -78,6 +80,7 @@ describe("scan beside an odd file", () => {
         )
       ])
     })
+  }
 
   it("leaves out an outDir and a rootDir that are no paths, and reads the rest", () => {
     const { index, warnings } = scanProject({

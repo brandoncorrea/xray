@@ -1,6 +1,8 @@
 import { rmSync } from "node:fs"
 import { join } from "node:path"
+
 import { vi } from "vitest"
+
 import { DEFAULTS } from "../../src/config.js"
 import output from "../../src/output.js"
 import { scan } from "../../src/scan.js"

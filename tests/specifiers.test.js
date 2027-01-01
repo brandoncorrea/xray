@@ -1,6 +1,8 @@
-import { describe, it, expect } from "vitest"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+
+import { describe, expect, it } from "vitest"
+
 import {
   comesWithRuntime,
   isAlias,
@@ -66,8 +68,9 @@ describe("the path a specifier gives", () => {
   })
 
   it("is none for a name, or for no proper URL", () => {
-    for (const specifier of ["a./b", "a../b", "file:///%"])
+    for (const specifier of ["a./b", "a../b", "file:///%"]) {
       expect(pathGiven(specifier, folder)).toBeUndefined()
+    }
   })
 })
 

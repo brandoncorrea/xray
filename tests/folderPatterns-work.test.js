@@ -1,4 +1,3 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import {
   mkdirSync,
   readdirSync,
@@ -9,6 +8,9 @@ import {
   writeFileSync
 } from "node:fs"
 import { join } from "node:path"
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
 import { writtenOut } from "../src/braceLists.js"
 import { realPath } from "../src/fileSystem.js"
 import { createFolderFinder } from "../src/folderPatterns.js"
@@ -30,8 +32,9 @@ describe("the work of createFolderFinder", () => {
   afterEach(() => rmSync(woods, { recursive: true, force: true }))
 
   function addFolders(count, nest = "nest") {
-    for (let index = 0; index < count; index++)
+    for (let index = 0; index < count; index++) {
       mkdirSync(join(woods, `oak-${index}`, nest), { recursive: true })
+    }
   }
 
   // Each pattern by itself, one after the other
@@ -108,8 +111,9 @@ describe("the work of createFolderFinder", () => {
 
   it("counts the names in a folder, and how long those of folders are", () => {
     const { steps } = workFor("**")
-    for (const name of ["rake.js", "hoe.js"])
+    for (const name of ["rake.js", "hoe.js"]) {
       writeFileSync(join(woods, name), "")
+    }
     expect(workFor("**").steps).toBe(steps + 2)
     mkdirSync(join(woods, "oak"))
     const withFolder = workFor("x").steps

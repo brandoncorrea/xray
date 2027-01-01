@@ -1,4 +1,5 @@
 import { extname, join, relative, resolve } from "node:path"
+
 import { isFolder } from "./fileSystem.js"
 import { isInside } from "./scanPaths.js"
 import { isScript } from "./specifiers.js"

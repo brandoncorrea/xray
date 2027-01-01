@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest"
+import { describe, expect, it } from "vitest"
+
 import { scanProject } from "./helpers/scanning.js"
 
 const COMPUTED =
@@ -128,12 +129,13 @@ describe("scan on modules loaded by a call", () => {
     "jest.createMockFromModule",
     "mock.module",
     "t.mock.module"
-  ])
+  ]) {
     testLoad(
       `follows ${call}()`,
       "src/main.js",
       `${call}('./page.js', () => ({}))\n`
     )
+  }
   testLoad(
     "follows vi.mock() of an import(), once",
     "src/main.ts",
@@ -161,12 +163,13 @@ describe("scan on modules loaded by a call", () => {
     "src/main.js",
     "jest.unstable_mockModule('./page.js', () => ({}))\n"
   )
-  for (const create of ["createRequire", "module.createRequire"])
+  for (const create of ["createRequire", "module.createRequire"]) {
     testLoad(
       `follows a call of what ${create}() gives`,
       "src/main.js",
       `${create}(import.meta.url)('./page.js')\n`
     )
+  }
   testLoad(
     "takes no other call of a call for a load",
     "src/main.js",
@@ -368,7 +371,7 @@ describe("scan on files as Windows programs write them", () => {
       ? "require('./rake.js')\n//\n"
       : "export * from './rake.js'\n// all\n"
 
-  for (const kind of ["js", "jsx", "cjs", "ts", "tsx", "d.ts"])
+  for (const kind of ["js", "jsx", "cjs", "ts", "tsx", "d.ts"]) {
     it(`reads .${kind} with a byte order mark and Windows line ends`, () => {
       const { index, warnings } = scanProject({
         [`main.${kind}`]: written(codeFor(kind)),
@@ -380,6 +383,7 @@ describe("scan on files as Windows programs write them", () => {
       })
       expect(warnings).toEqual([])
     })
+  }
 
   it("reads .astro so", () => {
     const { index } = scanProject({

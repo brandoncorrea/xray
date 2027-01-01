@@ -45,8 +45,9 @@ export function createNameMeanings({ moduleFiles, aliasPlace }) {
   function meaningInPackage(specifier, importerFolder) {
     const { name, subpath } = splitSpecifier(specifier)
     const folders = packages.foldersOf(name, importerFolder)
-    if (folders.length)
+    if (folders.length) {
       return together(folders.map(folder => meaningIn(folder, subpath)))
+    }
     const isFromElsewhere =
       !isAlias(specifier) && packages.isInstalled(name, importerFolder)
     return withoutFiles(isFromElsewhere ? undefined : "unknown")

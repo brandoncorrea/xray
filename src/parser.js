@@ -1,11 +1,12 @@
 import { Parser } from "acorn"
 import acornJsx from "acorn-jsx"
-import { astroParser } from "./astroParser.js"
+
 import { MissingCompilerError } from "./astroCompiler.js"
-import output from "./output.js"
+import { astroParser } from "./astroParser.js"
 import { distinct } from "./distinct.js"
 import { readText } from "./fileSystem.js"
 import { importedModules } from "./importedModules.js"
+import output from "./output.js"
 import { shownPath } from "./shownPath.js"
 import {
   declarationParser,
@@ -90,11 +91,13 @@ function exportedNames(body) {
   const reExports = []
 
   for (const node of body) {
-    if (node.type === "ExportNamedDeclaration")
+    if (node.type === "ExportNamedDeclaration") {
       collectNamedExports(exports, node)
-    else if (node.type === "ExportDefaultDeclaration") exports.push("default")
-    else if (node.type === "ExportAllDeclaration")
+    } else if (node.type === "ExportDefaultDeclaration") {
+      exports.push("default")
+    } else if (node.type === "ExportAllDeclaration") {
       reExports.push(node.source.value)
+    }
   }
 
   return { exports: distinct(exports), reExports }
@@ -108,13 +111,15 @@ function countLines(source) {
 
 function collectNamedExports(exports, node) {
   if (node.declaration) exports.push(...nameFromDeclaration(node.declaration))
-  for (const { exported } of node.specifiers)
+  for (const { exported } of node.specifiers) {
     exports.push(exported.name || exported.value)
+  }
 }
 
 function nameFromDeclaration({ type, declarations, id }) {
-  if (type === "VariableDeclaration")
+  if (type === "VariableDeclaration") {
     return declarations.flatMap(d => boundNames(d.id))
+  }
   // declare module 'x' {} describes another module, and binds no name here
   if (id.type === "Literal") return []
   return [outermostName(id)]

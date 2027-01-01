@@ -48,11 +48,12 @@ export function classReader(characters) {
 // For each place, that of the next ] which is not the end of a [:name:]
 function closingsFrom(characters) {
   const closings = []
-  for (let index = characters.length - 1; index >= 0; index--)
+  for (let index = characters.length - 1; index >= 0; index--) {
     closings[index] =
       characters[index] === "]"
         ? index
         : closings[index + lengthAt(characters, index)]
+  }
   return closings
 }
 
@@ -68,14 +69,16 @@ function membersOf(characters) {
 
 function memberAt(characters, index) {
   const name = nameAt(characters, index)
-  if (name)
+  if (name) {
     return {
       length: lengthAt(characters, index),
       has: it => NAMED[name].test(it)
     }
+  }
   const [from, dash, to] = characters.slice(index, index + 3)
-  if (dash === "-" && to && !nameAt(characters, index + 2))
+  if (dash === "-" && to && !nameAt(characters, index + 2)) {
     return { length: 3, has: it => isBetween(from, it, to) }
+  }
   return { length: 1, only: from, has: it => it === from }
 }
 

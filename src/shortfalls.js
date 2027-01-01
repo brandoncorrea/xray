@@ -9,7 +9,7 @@ const WARNING_BY_KIND = {
   missing: `some imports name no file that xray can find, ${LISTS_MAY_BE_SHORT}`,
   built:
     "some imports name a built file whose source xray cannot find, " +
-    LISTS_MAY_BE_SHORT,
+    `${LISTS_MAY_BE_SHORT}`,
   unknown:
     "some imports name no package or alias that xray can find " +
     `in a package.json or a tsconfig.json, ${LISTS_MAY_BE_SHORT}`,
@@ -29,8 +29,9 @@ export function warnOfShortfalls(shortfalls) {
     const places = ordered
       .filter(shortfall => shortfall.kind === kind)
       .map(({ place }) => place)
-    if (places.length)
+    if (places.length) {
       output.error(`xray: warning: ${warning}: ${listPlaces(places)}\n`)
+    }
   }
 }
 
@@ -40,12 +41,13 @@ export function warnOfUnreadFiles(countByKind) {
   const kinds = Object.keys(countByKind)
     .sort()
     .sort((a, b) => countByKind[b] - countByKind[a])
-  if (kinds.length)
+  if (kinds.length) {
     output.error(
       "xray: warning: files of some kinds, which may import others, " +
         "are not read, so dependents and tests may be short: " +
         `${kinds.map(kind => `${kind} (${countByKind[kind]})`).join(", ")}\n`
     )
+  }
 }
 
 // Hidden folders tend to hold copies, such as other checkouts, whose places

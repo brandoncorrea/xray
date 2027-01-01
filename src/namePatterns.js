@@ -58,8 +58,9 @@ function tokensOf(characters) {
 
 function markAt(characters, index) {
   const [first, second] = characters.slice(index, index + 2)
-  if ("!?@+*".includes(first) && second === "(")
+  if ("!?@+*".includes(first) && second === "(") {
     return { mark: `${first}(`, length: 2 }
+  }
   if ("|)".includes(first)) return { mark: first, length: 1 }
 }
 
@@ -81,10 +82,11 @@ function exactly(character) {
 
 function grouped(tokens) {
   const open = [{ choices: [[]] }]
-  for (const token of tokens)
+  for (const token of tokens) {
     if (token.mark) addMark(open, token.mark)
     else if (token.text === "." && isAtStart(open)) add(open, OPENING_DOT)
     else add(open, token)
+  }
   while (open.length > 1) addUnclosed(open, open.pop())
   return open[0].choices[0]
 }
@@ -93,11 +95,13 @@ function grouped(tokens) {
 function addMark(open, mark) {
   const isOpening = mark.length > 1
   const group = open.at(-1)
-  if (isOpening && open.length <= MOST_NESTED_GROUPS)
+  if (isOpening && open.length <= MOST_NESTED_GROUPS) {
     open.push({ opening: mark, choices: [[]] })
-  else if (isOpening || !group.opening) addText(open, mark)
-  else if (mark === "|") group.choices.push([])
-  else {
+  } else if (isOpening || !group.opening) {
+    addText(open, mark)
+  } else if (mark === "|") {
+    group.choices.push([])
+  } else {
     open.pop()
     const {
       opening: [mark],

@@ -1,7 +1,9 @@
-import { describe, it, expect, afterEach } from "vitest"
 import { rmSync } from "node:fs"
-import { scan } from "../src/scan.js"
+
+import { afterEach, describe, expect, it } from "vitest"
+
 import { DEFAULTS } from "../src/config.js"
+import { scan } from "../src/scan.js"
 import { setupFixture } from "./helpers/fixtures.js"
 
 describe("scan on TypeScript", () => {

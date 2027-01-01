@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from "vitest"
 import { spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { linkSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+
 import { setupFixture } from "./helpers/fixtures.js"
 import { HANG_LIMIT_MS } from "./helpers/hangLimit.js"
 import {
@@ -110,8 +112,9 @@ function testFile(number) {
 // Hard links: xray finds MODULE_COUNT files, and the disk holds one, which
 // is all a run that is stopped before its cleanup can leave behind
 function linkCopies(root, file) {
-  for (let i = 1; i < MODULE_COUNT; i++)
+  for (let i = 1; i < MODULE_COUNT; i++) {
     linkSync(join(root, file(0)), join(root, file(i)))
+  }
 }
 
 // Every warning of unparseableProject, none of them cut short
@@ -260,8 +263,9 @@ describeForEach("CLI with a config that writes for itself", it => {
   })
 
   afterAll(() => {
-    for (const root of [toStderr, toStdout])
+    for (const root of [toStderr, toStdout]) {
       rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it("keeps its usual exit code when the config writes to a stderr that refuses writes", async ({
@@ -329,8 +333,9 @@ describeForEach("CLI ending", it => {
   })
 
   afterAll(() => {
-    for (const fixture of [root, exitingRoot, warningRoot])
+    for (const fixture of [root, exitingRoot, warningRoot]) {
       rmSync(fixture, { recursive: true, force: true })
+    }
   })
 
   it("ends once its output is delivered, whatever the config leaves running", async ({

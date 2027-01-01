@@ -1,4 +1,5 @@
 import { join } from "node:path"
+
 import { countByKind, discoverFiles } from "./discoverFiles.js"
 import output from "./output.js"
 import { analyzeFile } from "./parser.js"
@@ -21,8 +22,9 @@ function compileSources(baseDir, files) {
     scanned.has(scanPath)
   )
   const graph = {}
-  for (const file of files)
+  for (const file of files) {
     graph[file] = compileSource(baseDir, file, resolveImports)
+  }
   return graph
 }
 
@@ -87,10 +89,11 @@ function wrapGraph(graph) {
 
 function buildReverseMap(keys, graph) {
   const reverse = new Map()
-  for (const file of keys)
+  for (const file of keys) {
     for (const dep of graph[file].imports) {
       if (!reverse.has(dep)) reverse.set(dep, [])
       reverse.get(dep).push(file)
     }
+  }
   return reverse
 }

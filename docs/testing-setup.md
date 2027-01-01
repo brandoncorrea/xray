@@ -51,8 +51,8 @@ If a test file grows too large, split it by concern and name each part for it, a
 ## Test Naming
 
 ```javascript
-describe('scan', () => {
-  it('returns empty object for directory with no JS files', () => {
+describe("scan", () => {
+  it("returns empty object for directory with no JS files", () => {
     // Arrange
     // Act
     // Assert
@@ -68,26 +68,28 @@ Use `describe` for the unit under test and `it` with a plain string describing t
 removes it, and `tests/globalSetup.js` removes what a hung or stopped run leaves:
 
 ```javascript
-import { describe, it, expect, afterEach } from 'vitest'
-import { rmSync } from 'node:fs'
-import { DEFAULTS } from '../src/config.js'
-import { scan } from '../src/scan.js'
-import { setupFixture } from './helpers/fixtures.js'
+import { rmSync } from "node:fs"
 
-describe('scan', () => {
+import { afterEach, describe, expect, it } from "vitest"
+
+import { DEFAULTS } from "../src/config.js"
+import { scan } from "../src/scan.js"
+import { setupFixture } from "./helpers/fixtures.js"
+
+describe("scan", () => {
   let root
 
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('lists the files that import a file', () => {
+  it("lists the files that import a file", () => {
     root = setupFixture({
-      'src/math.js': 'export const add = (a, b) => a + b',
-      'src/calc.js': "import { add } from './math.js'"
+      "src/math.js": "export const add = (a, b) => a + b",
+      "src/calc.js": "import { add } from './math.js'"
     })
 
     const index = scan(root, {}, DEFAULTS)
 
-    expect(index['src/math.js'].dependents).toEqual(['src/calc.js'])
+    expect(index["src/math.js"].dependents).toEqual(["src/calc.js"])
   })
 })
 ```

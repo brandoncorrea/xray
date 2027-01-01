@@ -273,9 +273,9 @@ Example:
 
 ```js
 export default {
-  extensions: ['.js', '.jsx'],
-  exclude: ['coverage', 'dist'],
-  include: ['src', 'shared']
+  extensions: [".js", ".jsx"],
+  exclude: ["coverage", "dist"],
+  include: ["src", "shared"]
 }
 ```
 

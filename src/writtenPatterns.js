@@ -1,4 +1,4 @@
-import { writtenOut } from './braceLists.js'
+import { writtenOut } from "./braceLists.js"
 
 // Of all the patterns together that a workspace's lists in braces stand for,
 // such as 2500 patterns of 20 characters. Until they are written out, nobody
@@ -22,10 +22,12 @@ export function writtenPatterns(patterns) {
   let left = MOST_CHARACTERS
   let tooLong = 0
   return patterns.map(pattern => {
-    const isTakenAway = pattern.startsWith('!')
+    const isTakenAway = pattern.startsWith("!")
     const limit = tooLong < MOST_TOO_LONG ? left : 0
-    const { written, length } =
-      writtenWithin(limit, pattern.slice(isTakenAway ? 1 : 0))
+    const { written, length } = writtenWithin(
+      limit,
+      pattern.slice(isTakenAway ? 1 : 0)
+    )
     const isTooLong = length > limit
     if (isTooLong) tooLong++
     else left -= length

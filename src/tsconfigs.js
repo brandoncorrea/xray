@@ -1,10 +1,10 @@
-import { readdirSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { foldersUpFrom, isFile } from './fileSystem.js'
-import { remembering } from './remembering.js'
-import { readConfig } from './tsconfigFile.js'
+import { readdirSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
+import { foldersUpFrom, isFile } from "./fileSystem.js"
+import { remembering } from "./remembering.js"
+import { readConfig } from "./tsconfigFile.js"
 
-const CONFIG_NAMES = ['tsconfig.json', 'jsconfig.json']
+const CONFIG_NAMES = ["tsconfig.json", "jsconfig.json"]
 const ANY_TSCONFIG = /^tsconfig.*\.json$/
 
 // Finds and reads the TypeScript configs that hold for a folder. It keeps
@@ -27,7 +27,8 @@ export function createTsconfigs() {
     inPackage: remembering(folder =>
       namesIn(folder)
         .filter(name => ANY_TSCONFIG.test(name))
-        .map(name => configAt(join(folder, name))))
+        .map(name => configAt(join(folder, name)))
+    )
   }
 }
 

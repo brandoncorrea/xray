@@ -1,5 +1,5 @@
-import { loadAstroCompiler } from './astroCompiler.js'
-import { nodesIn } from './syntaxNodes.js'
+import { loadAstroCompiler } from "./astroCompiler.js"
+import { nodesIn } from "./syntaxNodes.js"
 
 // Reads .astro files with Astro's own compiler, which gives the code
 // between the --- lines, the expressions in the markup and the scripts as
@@ -7,14 +7,13 @@ import { nodesIn } from './syntaxNodes.js'
 export const astroParser = {
   parse(source) {
     const { ast, diagnostics } = loadAstroCompiler().parse(source)
-    const error = diagnostics.find(({ severity }) => severity === 'error')
-    if (error)
-      throw new SyntaxError(withPlace(error))
+    const error = diagnostics.find(({ severity }) => severity === "error")
+    if (error) throw new SyntaxError(withPlace(error))
     return {
       body: [
         ...ast.frontmatter.program.body,
         // The markup is what a component exports
-        { type: 'ExportDefaultDeclaration', declaration: ast.body },
+        { type: "ExportDefaultDeclaration", declaration: ast.body },
         ...bundledScripts(ast.body)
       ]
     }
@@ -29,12 +28,19 @@ function withPlace({ text, labels: [{ line, column }] }) {
 function bundledScripts(markup) {
   return nodesIn(markup, isScriptTag)
     .flatMap(({ attributes }) => attributes)
-    .filter(({ name, value }) => name?.name === 'src'
-      && value?.type === 'Literal' && value.value.startsWith('.'))
-    .map(({ value }) =>
-      ({ type: 'ImportDeclaration', source: value, start: value.start }))
+    .filter(
+      ({ name, value }) =>
+        name?.name === "src" &&
+        value?.type === "Literal" &&
+        value.value.startsWith(".")
+    )
+    .map(({ value }) => ({
+      type: "ImportDeclaration",
+      source: value,
+      start: value.start
+    }))
 }
 
 function isScriptTag({ type, name }) {
-  return type === 'JSXOpeningElement' && name.name === 'script'
+  return type === "JSXOpeningElement" && name.name === "script"
 }

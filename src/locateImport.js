@@ -1,9 +1,9 @@
-import { isOurs } from './fileSystem.js'
-import { createModuleFiles } from './moduleFiles.js'
-import { createNameMeanings } from './nameMeanings.js'
-import { filesForReaders, firstFound } from './readers.js'
-import { pathGiven, readingsOf } from './specifiers.js'
-import { createTsconfigs } from './tsconfigs.js'
+import { isOurs } from "./fileSystem.js"
+import { createModuleFiles } from "./moduleFiles.js"
+import { createNameMeanings } from "./nameMeanings.js"
+import { filesForReaders, firstFound } from "./readers.js"
+import { pathGiven, readingsOf } from "./specifiers.js"
+import { createTsconfigs } from "./tsconfigs.js"
 
 // Gives a function that finds the files a specifier names, some of them
 // perhaps twice. The problem, if any, is that it names no file ('missing'),
@@ -16,8 +16,9 @@ export function createImportLocator() {
   const meaningOf = createNameMeanings({ moduleFiles, aliasPlace })
 
   return function locateImport(specifier, importerFolder) {
-    const readings = readingsOf(specifier)
-      .map(reading => locate(reading, importerFolder))
+    const readings = readingsOf(specifier).map(reading =>
+      locate(reading, importerFolder)
+    )
     const found = readings.filter(({ isFound }) => isFound)
     const [asWritten] = readings
     const { problem } = found[0] ?? asWritten
@@ -37,30 +38,34 @@ export function createImportLocator() {
     const files = filesForReaders([atPath(path)])
     return files.length
       ? { files, isFound: true }
-      : { files: [path], problem: 'missing' }
+      : { files: [path], problem: "missing" }
   }
 
   // An alias of a tsconfig goes before a # name of the package itself, and
   // before a package. Node knows of no alias, so to Node it is the latter.
   function locateName(specifier, importerFolder) {
     const atAlias = aliasPlace(specifier, importerFolder)
-    const { place, sources, isLost, problem } = meaningOf(specifier, importerFolder)
+    const { place, sources, isLost, problem } = meaningOf(
+      specifier,
+      importerFolder
+    )
     const aliased = filesForReaders([atAlias])
     const found = [...filesForReaders([atAlias, place]), ...sources]
-    if (!found.length)
-      return { files: [], problem }
+    if (!found.length) return { files: [], problem }
     return {
       files: found.filter(file => isOurs(file, importerFolder)),
-      problem: isLost && !aliased.length ? 'built' : undefined,
+      problem: isLost && !aliased.length ? "built" : undefined,
       isFound: true
     }
   }
 
   function aliasPlace(specifier, importerFolder) {
-    const alternatives = tsconfigs.around(importerFolder)
+    const alternatives = tsconfigs
+      .around(importerFolder)
       .map(({ pathsFor }) => pathsFor(specifier).map(atPath))
-    return reader => reader.knowsNoAliases
-      ? []
-      : alternatives.flatMap(places => firstFound(places, reader))
+    return reader =>
+      reader.knowsNoAliases
+        ? []
+        : alternatives.flatMap(places => firstFound(places, reader))
   }
 }

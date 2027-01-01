@@ -1,11 +1,11 @@
-import { join, resolve } from 'node:path'
-import { foldersUpFrom, isFolder, isOurs, realPath } from './fileSystem.js'
-import { dependencyRange, mainTargetsOf, readManifest } from './manifest.js'
-import { exportTargets, importTargets } from './packageExports.js'
-import { remembering } from './remembering.js'
-import { pathGiven } from './specifiers.js'
-import { typesVersionTargets } from './typesVersions.js'
-import { workspaceMembers } from './workspace.js'
+import { join, resolve } from "node:path"
+import { foldersUpFrom, isFolder, isOurs, realPath } from "./fileSystem.js"
+import { dependencyRange, mainTargetsOf, readManifest } from "./manifest.js"
+import { exportTargets, importTargets } from "./packageExports.js"
+import { remembering } from "./remembering.js"
+import { pathGiven } from "./specifiers.js"
+import { typesVersionTargets } from "./typesVersions.js"
+import { workspaceMembers } from "./workspace.js"
 
 // Finds packages by the name an import gives them, and what a path in one
 // stands for. It keeps what it has read, so one serves one scan.
@@ -23,8 +23,10 @@ export function createPackages() {
       const manifest = manifestOf(folder) ?? {}
       const typed = typesVersionTargets(manifest, subpath)
       if (manifest.exports)
-        return { targets: [...typed, ...exportTargets(manifest.exports, subpath)] }
-      return subpath === '.'
+        return {
+          targets: [...typed, ...exportTargets(manifest.exports, subpath)]
+        }
+      return subpath === "."
         ? { targets: typed, mainTargets: mainTargetsOf(manifest) }
         : { targets: [...typed, subpath] }
     },
@@ -33,7 +35,9 @@ export function createPackages() {
     // from its folder or as names of packages
     ownTargets(name, importerFolder) {
       const folder = foldersUpFrom(importerFolder).find(manifestOf)
-      const targets = folder ? importTargets(manifestOf(folder).imports, name) : []
+      const targets = folder
+        ? importTargets(manifestOf(folder).imports, name)
+        : []
       return { folder, targets }
     },
 
@@ -41,9 +45,11 @@ export function createPackages() {
     isInstalled(name, importerFolder) {
       const folders = foldersUpFrom(importerFolder)
       const manifests = folders.map(manifestOf).filter(Boolean)
-      return !manifests.length
-        || manifests.some(manifest => asksForPackage(manifest, name))
-        || folders.some(folder => isFolder(join(folder, 'node_modules', name)))
+      return (
+        !manifests.length ||
+        manifests.some(manifest => asksForPackage(manifest, name)) ||
+        folders.some(folder => isFolder(join(folder, "node_modules", name)))
+      )
     }
   }
 
@@ -53,8 +59,7 @@ export function createPackages() {
   function foldersOf(name, importerFolder) {
     const folders = foldersUpFrom(importerFolder)
     const ownFolder = folders.find(manifestOf)
-    if (ownFolder && manifestOf(ownFolder).name === name)
-      return [ownFolder]
+    if (ownFolder && manifestOf(ownFolder).name === name) return [ownFolder]
     for (const folder of folders) {
       const found = foldersFrom(folder, name, folders)
       if (found.length) return found
@@ -65,42 +70,38 @@ export function createPackages() {
   // What is installed there goes first, as it does for Node. Before an
   // install, the dependencies and the workspace say what it will be.
   function foldersFrom(folder, name, foldersUp) {
-    const installed = join(folder, 'node_modules', name)
-    if (isOurs(installed, folder))
-      return [realPath(installed)]
+    const installed = join(folder, "node_modules", name)
+    if (isOurs(installed, folder)) return [realPath(installed)]
     const asked = foldersAskedFor(folder, name, foldersUp)
-    return asked.length ? asked : membersOf(folder).get(name) ?? []
+    return asked.length ? asked : (membersOf(folder).get(name) ?? [])
   }
 
   // A dependency such as "file:../shared" needs no workspace, and one such
   // as "workspace:@shop/shared@*" gives a package of it another name
   function foldersAskedFor(folder, name, foldersUp) {
     const range = dependencyRange(manifestOf(folder) ?? {}, name)
-    if (range === undefined)
-      return []
+    if (range === undefined) return []
     const path = folderIn(range, folder)
-    if (path)
-      return [path].filter(isFolder)
+    if (path) return [path].filter(isFolder)
     const alias = range.match(/^(?:workspace|npm):(.+)@/)?.[1]
-    if (!alias)
-      return []
+    if (!alias) return []
     return foldersUp.map(it => membersOf(it).get(alias)).find(Boolean) ?? []
   }
 }
 
 // The folder that a dependency names, with or without a protocol before it
 function folderIn(range, folder) {
-  const [protocol] = range.split(':')
+  const [protocol] = range.split(":")
   const path = range.slice(protocol.length + 1)
-  if (['file', 'link', 'portal'].includes(protocol))
+  if (["file", "link", "portal"].includes(protocol))
     return resolve(folder, path)
-  return pathGiven(protocol === 'workspace' ? path : range, folder)
+  return pathGiven(protocol === "workspace" ? path : range, folder)
 }
 
 // A types package stands for one without types of its own
 function asksForPackage(manifest, name) {
-  const typesName = `@types/${name.replace('@', '').replace('/', '__')}`
-  const range = dependencyRange(manifest, name)
-    ?? dependencyRange(manifest, typesName)
-  return range !== undefined && !range.startsWith('workspace:')
+  const typesName = `@types/${name.replace("@", "").replace("/", "__")}`
+  const range =
+    dependencyRange(manifest, name) ?? dependencyRange(manifest, typesName)
+  return range !== undefined && !range.startsWith("workspace:")
 }

@@ -1,15 +1,31 @@
-import { extname } from 'node:path'
-import { distinct } from './distinct.js'
-import { mainTargetsOf, typedMainOf } from './manifest.js'
-import { isDeclaration, isTypeScriptSource } from './specifiers.js'
+import { extname } from "node:path"
+import { distinct } from "./distinct.js"
+import { mainTargetsOf, typedMainOf } from "./manifest.js"
+import { isDeclaration, isTypeScriptSource } from "./specifiers.js"
 
 // TypeScript takes the extension of a script for a hint: whatever it is, it
 // looks for the source first, then for a declaration, then for JavaScript
 const FAMILIES = [
-  { of: ['.js', '.ts', '.d.ts'], types: ['.ts', '.tsx', '.d.ts'], scripts: ['.js', '.jsx'] },
-  { of: ['.jsx', '.tsx'], types: ['.tsx', '.ts', '.d.ts'], scripts: ['.jsx', '.js'] },
-  { of: ['.mjs', '.mts', '.d.mts'], types: ['.mts', '.d.mts'], scripts: ['.mjs'] },
-  { of: ['.cjs', '.cts', '.d.cts'], types: ['.cts', '.d.cts'], scripts: ['.cjs'] }
+  {
+    of: [".js", ".ts", ".d.ts"],
+    types: [".ts", ".tsx", ".d.ts"],
+    scripts: [".js", ".jsx"]
+  },
+  {
+    of: [".jsx", ".tsx"],
+    types: [".tsx", ".ts", ".d.ts"],
+    scripts: [".jsx", ".js"]
+  },
+  {
+    of: [".mjs", ".mts", ".d.mts"],
+    types: [".mts", ".d.mts"],
+    scripts: [".mjs"]
+  },
+  {
+    of: [".cjs", ".cts", ".d.cts"],
+    types: [".cts", ".d.cts"],
+    scripts: [".cjs"]
+  }
 ]
 
 // Those who read an import, and find a file for it each in their own way:
@@ -27,7 +43,7 @@ const FAMILIES = [
 
 const TYPESCRIPT = {
   replaces: extension => [...typesFor(extension), ...scriptsFor(extension)],
-  adds: ['.ts', '.tsx', '.d.ts', '.js', '.jsx'],
+  adds: [".ts", ".tsx", ".d.ts", ".js", ".jsx"],
   mainsIn: manifest => [typedMainOf(manifest)]
 }
 
@@ -36,11 +52,11 @@ const TYPESCRIPT = {
 const TYPESCRIPT_FOR_TYPES = {
   ...TYPESCRIPT,
   replaces: typesFor,
-  adds: ['.ts', '.tsx', '.d.ts']
+  adds: [".ts", ".tsx", ".d.ts"]
 }
 const TYPESCRIPT_FOR_JAVASCRIPT = {
   replaces: scriptsFor,
-  adds: ['.js', '.jsx'],
+  adds: [".js", ".jsx"],
   mainsIn: ({ main }) => [main]
 }
 
@@ -50,7 +66,7 @@ const inFull = reader => ({ ...reader, adds: [], passesFolders: true })
 const NODE = {
   takesAsIs: true,
   replaces: () => [],
-  adds: ['.js', '.json'],
+  adds: [".js", ".json"],
   dropsLastSlash: true,
   knowsNoAliases: true,
   mainsIn: ({ main }) => [main]
@@ -60,13 +76,17 @@ const NODE = {
 const BUNDLERS = {
   takesAsIs: true,
   replaces: typesFor,
-  adds: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.json'],
+  adds: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json"],
   addsAll: true,
   dropsLastSlash: true,
   mainsIn: mainTargetsOf
 }
 
-const TYPESCRIPTS = [TYPESCRIPT, TYPESCRIPT_FOR_TYPES, TYPESCRIPT_FOR_JAVASCRIPT]
+const TYPESCRIPTS = [
+  TYPESCRIPT,
+  TYPESCRIPT_FOR_TYPES,
+  TYPESCRIPT_FOR_JAVASCRIPT
+]
 const READERS = [...TYPESCRIPTS, ...TYPESCRIPTS.map(inFull), NODE, BUNDLERS]
 
 // A place is a function that gives the files a reader finds in it. Each
@@ -89,11 +109,13 @@ export function filesAt(path, reader, isFile) {
   if ((reader.takesAsIs || isTypeScriptSource(path)) && isFile(path))
     return [path]
   const extension = extensionOf(path)
-  const replaced = extension && reader.replaces(extension)
-    .map(it => path.slice(0, path.length - extension.length) + it)
-    .find(isFile)
-  if (replaced)
-    return [replaced]
+  const replaced =
+    extension &&
+    reader
+      .replaces(extension)
+      .map(it => path.slice(0, path.length - extension.length) + it)
+      .find(isFile)
+  if (replaced) return [replaced]
   const added = reader.adds.map(it => path + it).filter(isFile)
   return reader.addsAll ? added : added.slice(0, 1)
 }

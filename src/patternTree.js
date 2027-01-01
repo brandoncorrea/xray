@@ -1,5 +1,5 @@
-import { alikeName } from './folders.js'
-import { readNamePattern } from './namePatterns.js'
+import { alikeName } from "./folders.js"
+import { readNamePattern } from "./namePatterns.js"
 
 // To read a pattern takes memory above all: some 900 bytes for each place, as
 // in a/a/a, and up to 400 for each character in one long part. So the most
@@ -39,15 +39,14 @@ function createPlace(isDeep = false) {
 }
 
 function placeAfter(place, part) {
-  if (!place.after.has(part))
-    place.after.set(part, addPlace(place, part))
+  if (!place.after.has(part)) place.after.set(part, addPlace(place, part))
   return place.after.get(part)
 }
 
 function addPlace(place, part) {
-  const next = createPlace(part === '**')
-  if (part === '**') place.deeper = next
-  else if (part === '..') place.above = next
+  const next = createPlace(part === "**")
+  if (part === "**") place.deeper = next
+  else if (part === "..") place.above = next
   else addNamePlace(place, part, next)
   return next
 }
@@ -66,10 +65,10 @@ function addNamePlace({ named, fitting }, part, place) {
 // a folder. After ** a .. counts, since ** can be no folder at all.
 function partsOf(pattern) {
   const parts = []
-  for (const part of pattern.split('/')) {
-    const isNamedBefore = ![undefined, '**', '..'].includes(parts.at(-1))
-    if (part === '..' && isNamedBefore) parts.pop()
-    else if (part !== '' && part !== '.') parts.push(part)
+  for (const part of pattern.split("/")) {
+    const isNamedBefore = ![undefined, "**", ".."].includes(parts.at(-1))
+    if (part === ".." && isNamedBefore) parts.pop()
+    else if (part !== "" && part !== ".") parts.push(part)
   }
   return parts
 }

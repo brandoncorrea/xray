@@ -1,16 +1,16 @@
-import { writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { createRequire } from 'node:module'
-import { Writable } from 'node:stream'
-import { parseArgs } from './args.js'
-import { isFile } from './fileSystem.js'
-import { filterIndex } from './filter.js'
-import { findScannedFile } from './findScannedFile.js'
-import output from './output.js'
-import { loadConfig } from './config.js'
-import { scan } from './scan.js'
-import { withSlashes } from './scanPaths.js'
-import { shownPath } from './shownPath.js'
+import { writeFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { createRequire } from "node:module"
+import { Writable } from "node:stream"
+import { parseArgs } from "./args.js"
+import { isFile } from "./fileSystem.js"
+import { filterIndex } from "./filter.js"
+import { findScannedFile } from "./findScannedFile.js"
+import output from "./output.js"
+import { loadConfig } from "./config.js"
+import { scan } from "./scan.js"
+import { withSlashes } from "./scanPaths.js"
+import { shownPath } from "./shownPath.js"
 
 const HELP = `xray - dependency analysis tool
 
@@ -71,13 +71,11 @@ function listenFromCreation(proc) {
       streams.push(stream)
     }
   }
-  for (const name of ['stdout', 'stderr']) {
+  for (const name of ["stdout", "stderr"]) {
     const descriptor = Object.getOwnPropertyDescriptor(proc, name)
     const { get, configurable } = descriptor ?? {}
-    if (get && configurable)
-      listenOnFirstFetch(proc, name, get, listenOn)
-    else if (!get)
-      listenOn(proc[name])
+    if (get && configurable) listenOnFirstFetch(proc, name, get, listenOn)
+    else if (!get) listenOn(proc[name])
   }
   return streams
 }
@@ -98,14 +96,14 @@ function listenOnFirstFetch(proc, name, getStream, listenOn) {
 // An empty write calls back once every earlier write has been handled, or
 // at once with an error if the stream has failed
 function flushed(stream) {
-  return new Promise(resolve => stream.write('', resolve))
+  return new Promise(resolve => stream.write("", resolve))
 }
 
 // A write that fails, because the reader has stopped early as `head` does or
 // the descriptor refuses writes, has lost its output. As in 0.1.0, that
 // prints no stack trace and leaves the exit code as it was.
 function ignoreFailedWrites(stream) {
-  stream.on('error', () => {})
+  stream.on("error", () => {})
 }
 
 export async function main(argv, { write = defaultWrite } = {}) {
@@ -113,35 +111,36 @@ export async function main(argv, { write = defaultWrite } = {}) {
   try {
     args = parseArgs(argv)
   } catch (err) {
-    output.error(err.message + '\n')
+    output.error(err.message + "\n")
     return 1
   }
   if (args.unknown.length) {
-    output.error(`Unknown flag${args.unknown.length > 1 ? 's' : ''}: ${args.unknown.join(', ')}\n`)
+    output.error(
+      `Unknown flag${args.unknown.length > 1 ? "s" : ""}: ${args.unknown.join(", ")}\n`
+    )
     return 1
   }
   const conflict = findConflictingQueries(args)
   if (conflict) {
-    output.error(`Conflicting query flags: ${conflict}. Use only one of --file, --dependents-of, --dependencies-of, --tests-for.\n`)
+    output.error(
+      `Conflicting query flags: ${conflict}. Use only one of --file, --dependents-of, --dependencies-of, --tests-for.\n`
+    )
     return 1
   }
-  if (args.help)
-    write(HELP + '\n')
-  else if (args.version)
-    write(getVersion() + '\n')
-  else
-    return doScan(args, write)
+  if (args.help) write(HELP + "\n")
+  else if (args.version) write(getVersion() + "\n")
+  else return doScan(args, write)
   return 0
 }
 
 function getVersion() {
   const require = createRequire(import.meta.url)
-  const { version } = require('../package.json')
+  const { version } = require("../package.json")
   return version
 }
 
 async function doScan(args, write) {
-  const directory = resolve(args.dir || '.')
+  const directory = resolve(args.dir || ".")
   const config = await loadConfig(directory)
   const [query] = queriesIn(args)
   const options = {
@@ -157,11 +156,9 @@ async function doScan(args, write) {
     output.error(`${error.message}\n`)
     return 1
   }
-  if (!query)
-    return writeOutput(index, args, write)
+  if (!query) return writeOutput(index, args, write)
   const file = findScannedFile(args[query], directory, index)
-  if (!file)
-    return reportUnknownFile(args[query], directory)
+  if (!file) return reportUnknownFile(args[query], directory)
   const result = filterIndex({ ...args, [query]: file }, index)
   return writeOutput(result, args, write)
 }
@@ -169,10 +166,12 @@ async function doScan(args, write) {
 // Returns the exit code
 function reportUnknownFile(path, directory) {
   output.error(`No such file in the scan: ${path}\n`)
-  output.error(isFile(resolve(directory, withSlashes(path)))
-    ? 'The file is there, but the scan leaves it out: '
-      + 'see --include, --exclude and xray.config.js.\n'
-    : `Paths are read from ${shownPath(directory)}.\n`)
+  output.error(
+    isFile(resolve(directory, withSlashes(path)))
+      ? "The file is there, but the scan leaves it out: " +
+          "see --include, --exclude and xray.config.js.\n"
+      : `Paths are read from ${shownPath(directory)}.\n`
+  )
   return 1
 }
 
@@ -180,7 +179,7 @@ function reportUnknownFile(path, directory) {
 function writeOutput(data, args, write) {
   const indent = shouldPrettyPrint(args) ? 2 : undefined
   const sorted = sortResult(data, args)
-  const json = JSON.stringify(sorted, null, indent) + '\n'
+  const json = JSON.stringify(sorted, null, indent) + "\n"
   return writeOrReportFailure(json, args.output, write)
 }
 
@@ -202,24 +201,23 @@ function writeOrReportFailure(json, outputPath, write) {
 }
 
 function defaultWrite(json, outputPath) {
-  if (outputPath)
-    writeFileSync(outputPath, json)
-  else
-    output.log(json)
+  if (outputPath) writeFileSync(outputPath, json)
+  else output.log(json)
 }
 
 function sortResult(result, args) {
-  return Array.isArray(result) ? result.sort()
-    : args.filesOnly ? Object.keys(result).sort()
-    : sortKeys(result)
+  return Array.isArray(result)
+    ? result.sort()
+    : args.filesOnly
+      ? Object.keys(result).sort()
+      : sortKeys(result)
 }
 
-const QUERY_FLAGS = ['file', 'dependentsOf', 'dependenciesOf', 'testsFor']
+const QUERY_FLAGS = ["file", "dependentsOf", "dependenciesOf", "testsFor"]
 
 function findConflictingQueries(args) {
   const active = queriesIn(args)
-  if (active.length > 1)
-    return active.map(normalizeFlag).join(', ')
+  if (active.length > 1) return active.map(normalizeFlag).join(", ")
 }
 
 function queriesIn(args) {
@@ -227,16 +225,13 @@ function queriesIn(args) {
 }
 
 function normalizeFlag(flag) {
-  const normal = flag
-    .replace(/([A-Z])/, '-$1')
-    .toLowerCase()
-  return '--' + normal
+  const normal = flag.replace(/([A-Z])/, "-$1").toLowerCase()
+  return "--" + normal
 }
 
 function sortKeys(obj) {
   const sorted = {}
-  for (const key of Object.keys(obj).sort())
-    sorted[key] = obj[key]
+  for (const key of Object.keys(obj).sort()) sorted[key] = obj[key]
   return sorted
 }
 

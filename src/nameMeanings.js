@@ -1,6 +1,6 @@
-import { createPackages } from './packages.js'
-import { firstFound } from './readers.js'
-import { comesWithRuntime, isAlias, splitSpecifier } from './specifiers.js'
+import { createPackages } from "./packages.js"
+import { firstFound } from "./readers.js"
+import { comesWithRuntime, isAlias, splitSpecifier } from "./specifiers.js"
 
 const NOWHERE = () => []
 
@@ -15,10 +15,8 @@ export function createNameMeanings({ moduleFiles, aliasPlace }) {
   return meaningOf
 
   function meaningOf(name, importerFolder) {
-    if (name.startsWith('#'))
-      return meaningOfOwnName(name, importerFolder)
-    if (comesWithRuntime(name))
-      return withoutFiles()
+    if (name.startsWith("#")) return meaningOfOwnName(name, importerFolder)
+    if (comesWithRuntime(name)) return withoutFiles()
     return meaningInPackage(name, importerFolder)
   }
 
@@ -26,15 +24,15 @@ export function createNameMeanings({ moduleFiles, aliasPlace }) {
   // names nothing is a problem only when no other names something
   function meaningOfOwnName(name, importerFolder) {
     const { folder, targets } = packages.ownTargets(name, importerFolder)
-    if (!targets.length)
-      return withoutFiles('unknown')
-    return together(targets.map(target => {
-      if (target.startsWith('./'))
-        return meaningOfTarget(folder, target)
-      return target.startsWith('#')
-        ? withoutFiles('unknown')
-        : meaningOfOtherName(target, importerFolder)
-    }))
+    if (!targets.length) return withoutFiles("unknown")
+    return together(
+      targets.map(target => {
+        if (target.startsWith("./")) return meaningOfTarget(folder, target)
+        return target.startsWith("#")
+          ? withoutFiles("unknown")
+          : meaningOfOtherName(target, importerFolder)
+      })
+    )
   }
 
   // To TypeScript that name can be an alias too
@@ -49,23 +47,25 @@ export function createNameMeanings({ moduleFiles, aliasPlace }) {
     const folders = packages.foldersOf(name, importerFolder)
     if (folders.length)
       return together(folders.map(folder => meaningIn(folder, subpath)))
-    const isFromElsewhere = !isAlias(specifier)
-      && packages.isInstalled(name, importerFolder)
-    return withoutFiles(isFromElsewhere ? undefined : 'unknown')
+    const isFromElsewhere =
+      !isAlias(specifier) && packages.isInstalled(name, importerFolder)
+    return withoutFiles(isFromElsewhere ? undefined : "unknown")
   }
 
   function meaningIn(folder, subpath) {
     const { targets, mainTargets } = packages.targetsOf(folder, subpath)
     const meanings = targets.map(target => meaningOfTarget(folder, target))
-    if (!mainTargets)
-      return together(meanings)
+    if (!mainTargets) return together(meanings)
     const built = mainTargets.map(target => sourcesOf(folder, target))
-    return together([...meanings, {
-      place: atFolder(folder),
-      sources: built.flatMap(({ files }) => files),
-      isLost: built.some(({ isLost }) => isLost),
-      problem: 'missing'
-    }])
+    return together([
+      ...meanings,
+      {
+        place: atFolder(folder),
+        sources: built.flatMap(({ files }) => files),
+        isLost: built.some(({ isLost }) => isLost),
+        problem: "missing"
+      }
+    ])
   }
 
   function meaningOfTarget(folder, target) {
@@ -74,7 +74,7 @@ export function createNameMeanings({ moduleFiles, aliasPlace }) {
       place: atTarget(folder, target),
       sources: files,
       isLost,
-      problem: 'missing'
+      problem: "missing"
     }
   }
 }
@@ -89,7 +89,7 @@ function together(meanings) {
     sources: meanings.flatMap(({ sources }) => sources),
     isLost: meanings.some(({ isLost }) => isLost),
     problem: meanings.every(({ problem }) => problem)
-      ? meanings[0]?.problem ?? 'missing'
+      ? (meanings[0]?.problem ?? "missing")
       : undefined
   }
 }

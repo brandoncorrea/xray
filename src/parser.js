@@ -1,27 +1,27 @@
-import { Parser } from 'acorn'
-import acornJsx from 'acorn-jsx'
-import { astroParser } from './astroParser.js'
-import { MissingCompilerError } from './astroCompiler.js'
-import output from './output.js'
-import { distinct } from './distinct.js'
-import { readText } from './fileSystem.js'
-import { importedModules } from './importedModules.js'
-import { shownPath } from './shownPath.js'
+import { Parser } from "acorn"
+import acornJsx from "acorn-jsx"
+import { astroParser } from "./astroParser.js"
+import { MissingCompilerError } from "./astroCompiler.js"
+import output from "./output.js"
+import { distinct } from "./distinct.js"
+import { readText } from "./fileSystem.js"
+import { importedModules } from "./importedModules.js"
+import { shownPath } from "./shownPath.js"
 import {
   declarationParser,
   tsxParser,
   typescriptParser
-} from './typescriptParsers.js'
+} from "./typescriptParsers.js"
 
 export const jsxParser = Parser.extend(acornJsx())
 
 // First match wins, so declaration files must come before .ts
 const PARSERS_BY_EXTENSION = [
-  { extensions: ['.d.ts', '.d.mts', '.d.cts'], parser: declarationParser },
-  { extensions: ['.ts', '.mts', '.cts'], parser: typescriptParser },
-  { extensions: ['.tsx'], parser: tsxParser },
-  { extensions: ['.jsx'], parser: jsxParser },
-  { extensions: ['.astro'], parser: astroParser }
+  { extensions: [".d.ts", ".d.mts", ".d.cts"], parser: declarationParser },
+  { extensions: [".ts", ".mts", ".cts"], parser: typescriptParser },
+  { extensions: [".tsx"], parser: tsxParser },
+  { extensions: [".jsx"], parser: jsxParser },
+  { extensions: [".astro"], parser: astroParser }
 ]
 
 // The parts of a destructuring pattern that may bind names
@@ -46,8 +46,7 @@ const NOTHING_FOUND = {
 // the file. It is told, and skips the file, so that no file ends a scan.
 export function analyzeFile(filePath) {
   const { body, source, isUnread } = parseFileAst(filePath)
-  if (isUnread)
-    return { ...NOTHING_FOUND, isUnread }
+  if (isUnread) return { ...NOTHING_FOUND, isUnread }
   try {
     return {
       ...exportedNames(body),
@@ -55,14 +54,17 @@ export function analyzeFile(filePath) {
       lines: countLines(source)
     }
   } catch (err) {
-    output.error(`xray: warning: cannot index ${shownPath(filePath)}: ${err.message}\n`)
+    output.error(
+      `xray: warning: cannot index ${shownPath(filePath)}: ${err.message}\n`
+    )
     return NOTHING_FOUND
   }
 }
 
 export function selectParser(filePath) {
-  const match = PARSERS_BY_EXTENSION
-    .find(({ extensions }) => hasExtension(filePath, extensions))
+  const match = PARSERS_BY_EXTENSION.find(({ extensions }) =>
+    hasExtension(filePath, extensions)
+  )
   return match ? match.parser : Parser
 }
 
@@ -70,15 +72,16 @@ function parseFileAst(filePath) {
   try {
     const source = readText(filePath)
     const { body } = selectParser(filePath).parse(source, {
-      sourceType: filePath.endsWith('.cjs') ? 'commonjs' : 'module',
-      ecmaVersion: 'latest'
+      sourceType: filePath.endsWith(".cjs") ? "commonjs" : "module",
+      ecmaVersion: "latest"
     })
     return { body, source }
   } catch (err) {
-    if (err instanceof MissingCompilerError)
-      return { isUnread: true }
-    output.error(`xray: warning: failed to parse ${shownPath(filePath)}: ${err.message}\n`)
-    return { body: [], source: '' }
+    if (err instanceof MissingCompilerError) return { isUnread: true }
+    output.error(
+      `xray: warning: failed to parse ${shownPath(filePath)}: ${err.message}\n`
+    )
+    return { body: [], source: "" }
   }
 }
 
@@ -87,11 +90,10 @@ function exportedNames(body) {
   const reExports = []
 
   for (const node of body) {
-    if (node.type === 'ExportNamedDeclaration')
+    if (node.type === "ExportNamedDeclaration")
       collectNamedExports(exports, node)
-    else if (node.type === 'ExportDefaultDeclaration')
-      exports.push('default')
-    else if (node.type === 'ExportAllDeclaration')
+    else if (node.type === "ExportDefaultDeclaration") exports.push("default")
+    else if (node.type === "ExportAllDeclaration")
       reExports.push(node.source.value)
   }
 
@@ -100,39 +102,35 @@ function exportedNames(body) {
 
 function countLines(source) {
   if (!source) return 0
-  const lines = source.split('\n')
-  return source.endsWith('\n') ? lines.length - 1 : lines.length
+  const lines = source.split("\n")
+  return source.endsWith("\n") ? lines.length - 1 : lines.length
 }
 
 function collectNamedExports(exports, node) {
-  if (node.declaration)
-    exports.push(...nameFromDeclaration(node.declaration))
+  if (node.declaration) exports.push(...nameFromDeclaration(node.declaration))
   for (const { exported } of node.specifiers)
     exports.push(exported.name || exported.value)
 }
 
 function nameFromDeclaration({ type, declarations, id }) {
-  if (type === 'VariableDeclaration')
+  if (type === "VariableDeclaration")
     return declarations.flatMap(d => boundNames(d.id))
   // declare module 'x' {} describes another module, and binds no name here
-  if (id.type === 'Literal')
-    return []
+  if (id.type === "Literal") return []
   return [outermostName(id)]
 }
 
 // export const { a, b: [c = 1], ...d } = obj binds a, c and d
 function boundNames(pattern) {
-  if (pattern.type === 'Identifier')
-    return [pattern.name]
+  if (pattern.type === "Identifier") return [pattern.name]
   const parts = PATTERN_PARTS[pattern.type]
-  if (!parts)
-    throw new Error(`unsupported binding pattern ${pattern.type}`)
+  if (!parts) throw new Error(`unsupported binding pattern ${pattern.type}`)
   return parts(pattern).flatMap(boundNames)
 }
 
 // namespace A.B.C {} binds A
 function outermostName(id) {
-  return id.type === 'TSQualifiedName' ? outermostName(id.left) : id.name
+  return id.type === "TSQualifiedName" ? outermostName(id.left) : id.name
 }
 
 function hasExtension(path, extensions) {

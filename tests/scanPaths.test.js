@@ -1,13 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { isInside } from '../src/scanPaths.js'
+import { describe, it, expect } from "vitest"
+import { isInside } from "../src/scanPaths.js"
 
-describe('isInside', () => {
-  it('knows the paths that stay in a folder', () => {
-    const paths = ['', 'a', 'a/b', '..a', '...', 'a../b', 'a..']
+describe("isInside", () => {
+  it("knows the paths that stay in a folder", () => {
+    const paths = ["", "a", "a/b", "..a", "...", "a../b", "a.."]
     expect(paths.filter(isInside)).toEqual(paths)
   })
 
-  it('knows those that lead out of it', () => {
-    expect(['..', '../a', '..\\a', '/a'].filter(isInside)).toEqual([])
+  it("knows those that lead out of it", () => {
+    expect(["..", "../a", "..\\a", "/a"].filter(isInside)).toEqual([])
   })
 })

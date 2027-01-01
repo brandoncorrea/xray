@@ -1,11 +1,11 @@
-import { isBuiltin } from 'node:module'
-import { isAbsolute, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { distinct } from './distinct.js'
-import { withSlashes } from './scanPaths.js'
+import { isBuiltin } from "node:module"
+import { isAbsolute, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { distinct } from "./distinct.js"
+import { withSlashes } from "./scanPaths.js"
 
 // No npm package can have a name that starts like this
-const ALIAS_STARTS = ['@/', '~', '#']
+const ALIAS_STARTS = ["@/", "~", "#"]
 
 // Such as node:fs, bun:test, virtual:icons or https://example.com/x.js
 const SCHEME = /^[a-z][a-z\d+.-]+:/i
@@ -30,19 +30,17 @@ export function isAlias(specifier) {
 }
 
 export function comesWithRuntime(specifier) {
-  return isBuiltin(specifier) || specifier === 'bun' || SCHEME.test(specifier)
+  return isBuiltin(specifier) || specifier === "bun" || SCHEME.test(specifier)
 }
 
 // The path a specifier such as ./x, /x, C:/x or file:///x gives, or
 // undefined for any other. On Windows C: is a drive and not a scheme.
 export function pathGiven(specifier, importerFolder) {
-  if (specifier.toLowerCase().startsWith('file:'))
-    return pathOfUrl(specifier)
+  if (specifier.toLowerCase().startsWith("file:")) return pathOfUrl(specifier)
   // Those that end in . or .. are folders, as if they ended in /
   const given = withSlashes(specifier)
   const path = /(?:^|\/)\.\.?$/.test(given) ? `${given}/` : given
-  if (isAbsolute(path))
-    return path
+  if (isAbsolute(path)) return path
   return /^\.\.?\//.test(path) ? join(importerFolder, path) : undefined
 }
 
@@ -56,11 +54,11 @@ export function readingsOf(specifier) {
 
 // @scope/name/a/b is ./a/b in @scope/name
 export function splitSpecifier(specifier) {
-  const segments = specifier.split('/')
-  const nameLength = specifier.startsWith('@') ? 2 : 1
+  const segments = specifier.split("/")
+  const nameLength = specifier.startsWith("@") ? 2 : 1
   return {
-    name: segments.slice(0, nameLength).join('/'),
-    subpath: ['.', ...segments.slice(nameLength)].join('/')
+    name: segments.slice(0, nameLength).join("/"),
+    subpath: [".", ...segments.slice(nameLength)].join("/")
   }
 }
 

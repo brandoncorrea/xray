@@ -1,4 +1,4 @@
-import { createScanPaths, withSlashes } from './scanPaths.js'
+import { createScanPaths, withSlashes } from "./scanPaths.js"
 
 // The index's own path for a file that is named by any path to it: from the
 // folder scanned, or absolute, through links or not, with / or \. Undefined

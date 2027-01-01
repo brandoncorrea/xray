@@ -1,11 +1,19 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { DEFAULT_TEST_PATTERNS } from './testFiles.js'
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+import { DEFAULT_TEST_PATTERNS } from "./testFiles.js"
 
 export const DEFAULTS = {
   extensions: [
-    '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.astro'
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx",
+    ".mts",
+    ".cts",
+    ".astro"
   ],
   exclude: [],
   include: [],
@@ -13,9 +21,8 @@ export const DEFAULTS = {
 }
 
 export async function loadConfig(dir) {
-  const configPath = join(dir, 'xray.config.js')
-  if (!existsSync(configPath))
-    return { ...DEFAULTS }
+  const configPath = join(dir, "xray.config.js")
+  if (!existsSync(configPath)) return { ...DEFAULTS }
 
   const userConfig = await buildUserConfig(configPath)
 

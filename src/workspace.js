@@ -1,14 +1,14 @@
-import { join } from 'node:path'
-import { isFile } from './fileSystem.js'
-import { createFolderFinder } from './folderPatterns.js'
-import { isString } from './isString.js'
-import { readLernaConfig, readManifest, readPnpmWorkspace } from './manifest.js'
-import output from './output.js'
-import { withSlashes } from './scanPaths.js'
-import { LISTS_MAY_BE_SHORT, listPlaces } from './shortfalls.js'
-import { shownPath } from './shownPath.js'
-import { createStepCounter, TooManySteps } from './stepCounter.js'
-import { writtenPatterns } from './writtenPatterns.js'
+import { join } from "node:path"
+import { isFile } from "./fileSystem.js"
+import { createFolderFinder } from "./folderPatterns.js"
+import { isString } from "./isString.js"
+import { readLernaConfig, readManifest, readPnpmWorkspace } from "./manifest.js"
+import output from "./output.js"
+import { withSlashes } from "./scanPaths.js"
+import { LISTS_MAY_BE_SHORT, listPlaces } from "./shortfalls.js"
+import { shownPath } from "./shownPath.js"
+import { createStepCounter, TooManySteps } from "./stepCounter.js"
+import { writtenPatterns } from "./writtenPatterns.js"
 
 // Of the search for all the patterns of a workspace. That takes a few seconds,
 // and is enough for ** in some 70,000 folders.
@@ -40,10 +40,12 @@ function memberFolders(root) {
   } catch (error) {
     if (!(error instanceof TooManySteps)) throw error
   }
-  warnOfLeftOut(root, patterns.filter(({ isTooLong }, index) =>
-    isTooLong || index >= followed))
+  warnOfLeftOut(
+    root,
+    patterns.filter(({ isTooLong }, index) => isTooLong || index >= followed)
+  )
   return [...members.values()]
-    .filter(folder => isFile(join(folder, 'package.json')))
+    .filter(folder => isFile(join(folder, "package.json")))
     .sort()
 }
 
@@ -56,9 +58,11 @@ function follow({ isTakenAway }, folders, members) {
 function warnOfLeftOut(root, leftOut) {
   if (!leftOut.length) return
   const names = leftOut.map(({ pattern }) => shortened(pattern))
-  output.error('xray: warning: some patterns of the workspace in '
-    + `${shownPath(root)} would take too long to look for, `
-    + `${LISTS_MAY_BE_SHORT}: ${listPlaces(names)}\n`)
+  output.error(
+    "xray: warning: some patterns of the workspace in " +
+      `${shownPath(root)} would take too long to look for, ` +
+      `${LISTS_MAY_BE_SHORT}: ${listPlaces(names)}\n`
+  )
 }
 
 function shortened(pattern) {
@@ -76,7 +80,5 @@ function workspacePatterns(root) {
 }
 
 function listed(patterns) {
-  return Array.isArray(patterns)
-    ? patterns.filter(isString)
-    : []
+  return Array.isArray(patterns) ? patterns.filter(isString) : []
 }

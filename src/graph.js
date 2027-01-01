@@ -1,9 +1,9 @@
-import { join } from 'node:path'
-import { countByKind, discoverFiles } from './discoverFiles.js'
-import output from './output.js'
-import { analyzeFile } from './parser.js'
-import { createImportResolver } from './resolveImports.js'
-import { LISTS_MAY_BE_SHORT } from './shortfalls.js'
+import { join } from "node:path"
+import { countByKind, discoverFiles } from "./discoverFiles.js"
+import output from "./output.js"
+import { analyzeFile } from "./parser.js"
+import { createImportResolver } from "./resolveImports.js"
+import { LISTS_MAY_BE_SHORT } from "./shortfalls.js"
 
 export function buildGraph(baseDir, config) {
   const { files, others } = discoverFiles(baseDir, config)
@@ -17,8 +17,9 @@ export function buildGraph(baseDir, config) {
 
 function compileSources(baseDir, files) {
   const scanned = new Set(files)
-  const resolveImports =
-    createImportResolver(baseDir, scanPath => scanned.has(scanPath))
+  const resolveImports = createImportResolver(baseDir, scanPath =>
+    scanned.has(scanPath)
+  )
   const graph = {}
   for (const file of files)
     graph[file] = compileSource(baseDir, file, resolveImports)
@@ -29,7 +30,10 @@ function compileSource(baseDir, file, resolveImports) {
   const absPath = join(baseDir, file)
   const { exports, reExports, lines, isUnread, computedImports, ...named } =
     analyzeFile(absPath)
-  const { targets, problems } = follow(() => resolveImports(named, absPath), file)
+  const { targets, problems } = follow(
+    () => resolveImports(named, absPath),
+    file
+  )
   return {
     isUnread,
     imports: targets,
@@ -37,11 +41,16 @@ function compileSource(baseDir, file, resolveImports) {
     reExports,
     lines,
     shortfalls: [
-      ...computedImports
-        .map(line => ({ kind: 'computed', file, place: `${file}:${line}` })),
-      ...problems
-        .map(({ kind, specifier }) =>
-          ({ kind, file, place: `${specifier} in ${file}` }))
+      ...computedImports.map(line => ({
+        kind: "computed",
+        file,
+        place: `${file}:${line}`
+      })),
+      ...problems.map(({ kind, specifier }) => ({
+        kind,
+        file,
+        place: `${specifier} in ${file}`
+      }))
     ]
   }
 }
@@ -52,8 +61,10 @@ function follow(resolve, file) {
   try {
     return resolve()
   } catch ({ message }) {
-    output.error(`xray: warning: cannot follow the imports of ${file}, `
-      + `${LISTS_MAY_BE_SHORT}: ${message}\n`)
+    output.error(
+      `xray: warning: cannot follow the imports of ${file}, ` +
+        `${LISTS_MAY_BE_SHORT}: ${message}\n`
+    )
     return { targets: [], problems: [] }
   }
 }

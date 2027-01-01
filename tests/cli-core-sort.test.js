@@ -1,50 +1,62 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from "vitest"
 
-vi.mock('../src/scan.js', () => ({
+vi.mock("../src/scan.js", () => ({
   scan: () => ({
-    'src/zebra.js': { exports: [], dependencies: [], dependents: ['src/alpha.js'], tests: ['tests/z.test.js'] },
-    'src/alpha.js': { exports: [], dependencies: ['src/zebra.js'], dependents: [], tests: ['tests/a.test.js'] }
+    "src/zebra.js": {
+      exports: [],
+      dependencies: [],
+      dependents: ["src/alpha.js"],
+      tests: ["tests/z.test.js"]
+    },
+    "src/alpha.js": {
+      exports: [],
+      dependencies: ["src/zebra.js"],
+      dependents: [],
+      tests: ["tests/a.test.js"]
+    }
   })
 }))
 
-vi.mock('../src/config.js', () => ({
+vi.mock("../src/config.js", () => ({
   loadConfig: async () => ({
-    extensions: ['.js'],
+    extensions: [".js"],
     exclude: [],
     include: [],
     testPatterns: []
   })
 }))
 
-import { main } from '../src/cli-core.js'
+import { main } from "../src/cli-core.js"
 
 function captureOutput() {
   const chunks = []
   return {
-    write(json) { chunks.push(json) },
-    output: () => chunks.join('')
+    write(json) {
+      chunks.push(json)
+    },
+    output: () => chunks.join("")
   }
 }
 
-describe('output sorting', () => {
-  it('--files-only sorts file paths alphabetically', async () => {
+describe("output sorting", () => {
+  it("--files-only sorts file paths alphabetically", async () => {
     const cap = captureOutput()
-    await main(['.', '--files-only', '--compact'], cap)
+    await main([".", "--files-only", "--compact"], cap)
     const result = JSON.parse(cap.output())
-    expect(result).toEqual(['src/alpha.js', 'src/zebra.js'])
+    expect(result).toEqual(["src/alpha.js", "src/zebra.js"])
   })
 
-  it('default output sorts keys alphabetically', async () => {
+  it("default output sorts keys alphabetically", async () => {
     const cap = captureOutput()
-    await main(['.', '--compact'], cap)
+    await main([".", "--compact"], cap)
     const result = JSON.parse(cap.output())
-    expect(Object.keys(result)).toEqual(['src/alpha.js', 'src/zebra.js'])
+    expect(Object.keys(result)).toEqual(["src/alpha.js", "src/zebra.js"])
   })
 
-  it('--tests-for sorts test file paths alphabetically', async () => {
+  it("--tests-for sorts test file paths alphabetically", async () => {
     const cap = captureOutput()
-    await main(['.', '--tests-for', 'src/zebra.js', '--compact'], cap)
+    await main([".", "--tests-for", "src/zebra.js", "--compact"], cap)
     const result = JSON.parse(cap.output())
-    expect(result).toEqual(['tests/a.test.js', 'tests/z.test.js'])
+    expect(result).toEqual(["tests/a.test.js", "tests/z.test.js"])
   })
 })

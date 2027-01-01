@@ -2,8 +2,7 @@
 export function remembering(read) {
   const found = new Map()
   return key => {
-    if (!found.has(key))
-      found.set(key, read(key))
+    if (!found.has(key)) found.set(key, read(key))
     return found.get(key)
   }
 }

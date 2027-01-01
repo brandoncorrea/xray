@@ -1,11 +1,20 @@
-import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest'
-import { rmSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { Writable } from 'node:stream'
-import { main, run } from '../src/cli-core.js'
-import output from '../src/output.js'
-import { shownPath } from '../src/shownPath.js'
-import { setupFixture } from './helpers/fixtures.js'
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  beforeAll,
+  afterAll
+} from "vitest"
+import { rmSync, readFileSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { Writable } from "node:stream"
+import { main, run } from "../src/cli-core.js"
+import output from "../src/output.js"
+import { shownPath } from "../src/shownPath.js"
+import { setupFixture } from "./helpers/fixtures.js"
 
 function captureOutput() {
   const chunks = []
@@ -15,8 +24,8 @@ function captureOutput() {
       chunks.push(json)
       writtenPath = outputPath
     },
-    output: () => chunks.join(''),
-    path: () => writtenPath,
+    output: () => chunks.join(""),
+    path: () => writtenPath
   }
 }
 
@@ -25,9 +34,15 @@ function fakeProcess(...args) {
   const streams = { stdout: discardingStream(), stderr: discardingStream() }
   const touched = new Set()
   return {
-    argv: ['node', ...args],
-    get stdout() { touched.add('stdout'); return streams.stdout },
-    get stderr() { touched.add('stderr'); return streams.stderr },
+    argv: ["node", ...args],
+    get stdout() {
+      touched.add("stdout")
+      return streams.stdout
+    },
+    get stderr() {
+      touched.add("stderr")
+      return streams.stderr
+    },
     touched,
     exit: vi.fn()
   }
@@ -42,10 +57,8 @@ function holdingStream() {
   let release
   const stream = new Writable({
     write(chunk, encoding, done) {
-      if (release)
-        done()
-      else
-        release = done
+      if (release) done()
+      else release = done
     }
   })
   return { stream, release: () => release() }
@@ -53,7 +66,7 @@ function holdingStream() {
 
 // As a preload may: process.stdout becomes a plain value holding the stream
 function holdingAsValue(proc, stream) {
-  Object.defineProperty(proc, 'stdout', {
+  Object.defineProperty(proc, "stdout", {
     value: stream,
     writable: true,
     configurable: true,
@@ -63,45 +76,44 @@ function holdingAsValue(proc, stream) {
 }
 
 function rmdir(root) {
-  if (root)
-    rmSync(root, { recursive: true, force: true })
+  if (root) rmSync(root, { recursive: true, force: true })
 }
 
-describe('CLI Core', () => {
+describe("CLI Core", () => {
   let cap
   beforeEach(() => {
     cap = captureOutput()
   })
 
-  describe('run', () => {
+  describe("run", () => {
     let spy
     beforeEach(() => {
-      spy = vi.spyOn(output, 'log')
+      spy = vi.spyOn(output, "log")
     })
 
     afterEach(() => {
       spy.mockRestore()
     })
 
-    it('passes argv.slice(2) to main and exits with the result', async () => {
-      const proc = fakeProcess('cli.js', '--help')
+    it("passes argv.slice(2) to main and exits with the result", async () => {
+      const proc = fakeProcess("cli.js", "--help")
       await run(proc)
-      expect(spy.mock.calls[0][0]).toContain('Usage: xray')
+      expect(spy.mock.calls[0][0]).toContain("Usage: xray")
       expect(proc.exit).toHaveBeenCalledWith(0)
     })
 
-    it('strips first two argv elements before passing to main', async () => {
-      const proc = fakeProcess('--bogus', '--help')
+    it("strips first two argv elements before passing to main", async () => {
+      const proc = fakeProcess("--bogus", "--help")
       await run(proc)
       expect(proc.exit).toHaveBeenCalledWith(0)
     })
 
-    it('exits 0 after a successful scan', async () => {
+    it("exits 0 after a successful scan", async () => {
       const root = setupFixture({
-        'src/app.js': 'export const x = 1\n',
-        'xray.config.js': 'export default {}\n'
+        "src/app.js": "export const x = 1\n",
+        "xray.config.js": "export default {}\n"
       })
-      const proc = fakeProcess('cli.js', root, '--compact')
+      const proc = fakeProcess("cli.js", root, "--compact")
       try {
         await run(proc)
         expect(proc.exit).toHaveBeenCalledWith(0)
@@ -110,24 +122,24 @@ describe('CLI Core', () => {
       }
     })
 
-    it('exits 1 when the arguments are bad', async () => {
-      const proc = fakeProcess('cli.js', '--bogus')
+    it("exits 1 when the arguments are bad", async () => {
+      const proc = fakeProcess("cli.js", "--bogus")
       await run(proc)
       expect(proc.exit).toHaveBeenCalledWith(1)
     })
 
-    it('lets a write that fails on stdout lose its output without raising', async () => {
-      const proc = fakeProcess('cli.js', '--version')
-      const ioError = Object.assign(new Error('write EIO'), { code: 'EIO' })
+    it("lets a write that fails on stdout lose its output without raising", async () => {
+      const proc = fakeProcess("cli.js", "--version")
+      const ioError = Object.assign(new Error("write EIO"), { code: "EIO" })
       await run(proc)
-      expect(() => proc.stdout.emit('error', ioError)).not.toThrow()
+      expect(() => proc.stdout.emit("error", ioError)).not.toThrow()
     })
 
-    describe('with the index going to a file', () => {
+    describe("with the index going to a file", () => {
       let root
 
       beforeAll(() => {
-        root = setupFixture({ 'src/app.js': 'export const x = 1\n' })
+        root = setupFixture({ "src/app.js": "export const x = 1\n" })
       })
 
       afterAll(() => {
@@ -135,11 +147,11 @@ describe('CLI Core', () => {
       })
 
       function indexToFile() {
-        return fakeProcess('cli.js', root, '-o', join(root, 'index.json'))
+        return fakeProcess("cli.js", root, "-o", join(root, "index.json"))
       }
 
       // Creating a stream on a terminal that has gone can block for ever
-      it('touches neither stream when nothing else fetches them', async () => {
+      it("touches neither stream when nothing else fetches them", async () => {
         const proc = indexToFile()
         await run(proc)
         expect([...proc.touched]).toEqual([])
@@ -147,46 +159,52 @@ describe('CLI Core', () => {
       })
 
       // xray.config.js may fetch either stream and write to it while main runs
-      it.for(['stdout', 'stderr'])('listens on %s from the moment anything fetches it, and touches nothing else', async name => {
-        const proc = indexToFile()
-        const running = run(proc)
-        const ioError = Object.assign(new Error('write EIO'), { code: 'EIO' })
-        expect(() => proc[name].emit('error', ioError)).not.toThrow()
-        await running
-        expect([...proc.touched]).toEqual([name])
-        expect(proc.exit).toHaveBeenCalledWith(0)
-      })
+      it.for(["stdout", "stderr"])(
+        "listens on %s from the moment anything fetches it, and touches nothing else",
+        async name => {
+          const proc = indexToFile()
+          const running = run(proc)
+          const ioError = Object.assign(new Error("write EIO"), { code: "EIO" })
+          expect(() => proc[name].emit("error", ioError)).not.toThrow()
+          await running
+          expect([...proc.touched]).toEqual([name])
+          expect(proc.exit).toHaveBeenCalledWith(0)
+        }
+      )
 
       // A config sees and may redefine either property, as under 0.1.0
-      it.for(['stdout', 'stderr'])('leaves %s enumerable and configurable, with no setter', async name => {
-        const proc = indexToFile()
-        const running = run(proc)
-        expect(Object.getOwnPropertyDescriptor(proc, name)).toMatchObject({
-          enumerable: true,
-          configurable: true,
-          set: undefined
-        })
-        await running
-      })
+      it.for(["stdout", "stderr"])(
+        "leaves %s enumerable and configurable, with no setter",
+        async name => {
+          const proc = indexToFile()
+          const running = run(proc)
+          expect(Object.getOwnPropertyDescriptor(proc, name)).toMatchObject({
+            enumerable: true,
+            configurable: true,
+            set: undefined
+          })
+          await running
+        }
+      )
     })
 
     // Code that runs before xray, such as a --require or --import preload,
     // may have redefined either stream before run begins
-    describe('with a stream redefined before it starts', () => {
-      it('listens at once on a stream held as a plain value', async () => {
+    describe("with a stream redefined before it starts", () => {
+      it("listens at once on a stream held as a plain value", async () => {
         const stream = discardingStream()
-        const proc = holdingAsValue(fakeProcess('cli.js', '--version'), stream)
+        const proc = holdingAsValue(fakeProcess("cli.js", "--version"), stream)
         const running = run(proc)
-        const ioError = Object.assign(new Error('write EIO'), { code: 'EIO' })
-        expect(() => stream.emit('error', ioError)).not.toThrow()
+        const ioError = Object.assign(new Error("write EIO"), { code: "EIO" })
+        expect(() => stream.emit("error", ioError)).not.toThrow()
         await running
         expect(proc.exit).toHaveBeenCalledWith(0)
       })
 
-      it('waits for a stream held as a plain value to flush', async () => {
+      it("waits for a stream held as a plain value to flush", async () => {
         const { stream, release } = holdingStream()
-        stream.write('preload: loaded\n')
-        const proc = holdingAsValue(fakeProcess('cli.js', '--version'), stream)
+        stream.write("preload: loaded\n")
+        const proc = holdingAsValue(fakeProcess("cli.js", "--version"), stream)
         const running = run(proc)
         await new Promise(resolve => setImmediate(resolve))
         expect(proc.exit).not.toHaveBeenCalled()
@@ -195,7 +213,7 @@ describe('CLI Core', () => {
         expect(proc.exit).toHaveBeenCalledWith(0)
       })
 
-      it('writes nothing more to it while it waits', async () => {
+      it("writes nothing more to it while it waits", async () => {
         const chunks = []
         const stream = new Writable({
           write(chunk, encoding, done) {
@@ -203,30 +221,37 @@ describe('CLI Core', () => {
             done()
           }
         })
-        await run(holdingAsValue(fakeProcess('cli.js', '--version'), stream))
-        expect(chunks.join('')).toBe('')
+        await run(holdingAsValue(fakeProcess("cli.js", "--version"), stream))
+        expect(chunks.join("")).toBe("")
       })
 
       // Its getter cannot be wrapped, and fetching it would create the stream
-      it('leaves alone a stream whose property cannot be redefined', async () => {
-        const proc = fakeProcess('cli.js', '--version')
-        Object.defineProperty(proc, 'stdout', { configurable: false })
+      it("leaves alone a stream whose property cannot be redefined", async () => {
+        const proc = fakeProcess("cli.js", "--version")
+        Object.defineProperty(proc, "stdout", { configurable: false })
         await run(proc)
         expect([...proc.touched]).toEqual([])
         expect(proc.exit).toHaveBeenCalledWith(0)
       })
 
       // It has write and on, but its write never calls back
-      const notAStream = { write() { return true }, on() { return this } }
+      const notAStream = {
+        write() {
+          return true
+        },
+        on() {
+          return this
+        }
+      }
       it.for([
-        ['is missing', proc => delete proc.stdout, undefined],
+        ["is missing", proc => delete proc.stdout, undefined],
         [
-          'holds something that looks like a stream but is not one',
+          "holds something that looks like a stream but is not one",
           proc => holdingAsValue(proc, notAStream),
           notAStream
         ]
-      ])('leaves stdout as it is when it %s', async ([, redefine, left]) => {
-        const proc = fakeProcess('cli.js', '--version')
+      ])("leaves stdout as it is when it %s", async ([, redefine, left]) => {
+        const proc = fakeProcess("cli.js", "--version")
         redefine(proc)
         await run(proc)
         expect(proc.stdout).toBe(left)
@@ -235,60 +260,60 @@ describe('CLI Core', () => {
     })
   })
 
-  describe('main', () => {
-    it('prints help and returns 0', async () => {
-      const code = await main(['--help'], cap)
+  describe("main", () => {
+    it("prints help and returns 0", async () => {
+      const code = await main(["--help"], cap)
       expect(code).toBe(0)
-      expect(cap.output()).toContain('Usage: xray')
+      expect(cap.output()).toContain("Usage: xray")
     })
 
-    it('prints version and returns 0', async () => {
-      const code = await main(['--version'], cap)
+    it("prints version and returns 0", async () => {
+      const code = await main(["--version"], cap)
       expect(code).toBe(0)
       expect(cap.output().trim()).toMatch(/^\d+\.\d+\.\d+$/)
     })
 
-    it('help includes --exclude', async () => {
-      await main(['--help'], cap)
-      expect(cap.output()).toContain('--exclude')
+    it("help includes --exclude", async () => {
+      await main(["--help"], cap)
+      expect(cap.output()).toContain("--exclude")
     })
 
-    it('defaults to scanning current directory when no dir argument given', async () => {
+    it("defaults to scanning current directory when no dir argument given", async () => {
       const root = setupFixture({
-        'src/hello.js': 'export function hello() {}\n'
+        "src/hello.js": "export function hello() {}\n"
       })
       const origCwd = process.cwd()
       try {
         process.chdir(root)
-        await main(['--compact'], cap)
+        await main(["--compact"], cap)
         const index = JSON.parse(cap.output())
-        expect(Object.keys(index)).toEqual(['src/hello.js'])
+        expect(Object.keys(index)).toEqual(["src/hello.js"])
       } finally {
         process.chdir(origCwd)
         rmdir(root)
       }
     })
 
-    describe('with fixture directory', () => {
+    describe("with fixture directory", () => {
       let root
 
       beforeAll(() => {
         root = setupFixture({
-          'src/math.js': [
-            'export function add(a, b) { return a + b }',
-            'export function subtract(a, b) { return a - b }'
-          ].join('\n'),
-          'src/calc.js': [
+          "src/math.js": [
+            "export function add(a, b) { return a + b }",
+            "export function subtract(a, b) { return a - b }"
+          ].join("\n"),
+          "src/calc.js": [
             "import { add } from './math.js'",
-            'export function double(x) { return add(x, x) }'
-          ].join('\n'),
-          'src/main.js': [
+            "export function double(x) { return add(x, x) }"
+          ].join("\n"),
+          "src/main.js": [
             "import { double } from './calc.js'",
             "import { subtract } from './math.js'",
-            'export function run() { return double(subtract(10, 3)) }'
-          ].join('\n'),
-          'tests/math.test.js': '// test for math\n',
-          'xray.config.js': 'export default {}\n'
+            "export function run() { return double(subtract(10, 3)) }"
+          ].join("\n"),
+          "tests/math.test.js": "// test for math\n",
+          "xray.config.js": "export default {}\n"
         })
       })
 
@@ -296,323 +321,375 @@ describe('CLI Core', () => {
         rmdir(root)
       })
 
-      it('full scan outputs JSON', async () => {
-        await main([root, '--compact'], cap)
+      it("full scan outputs JSON", async () => {
+        await main([root, "--compact"], cap)
         const index = JSON.parse(cap.output())
         expect(Object.keys(index).sort()).toEqual([
-          'src/calc.js', 'src/main.js', 'src/math.js', 'tests/math.test.js', 'xray.config.js'
+          "src/calc.js",
+          "src/main.js",
+          "src/math.js",
+          "tests/math.test.js",
+          "xray.config.js"
         ])
-        expect(index['src/math.js'].exports).toEqual(['add', 'subtract'])
+        expect(index["src/math.js"].exports).toEqual(["add", "subtract"])
       })
 
-      it('--output passes output path to writer', async () => {
-        await main([root, '--output', 'out.json'], cap)
-        expect(cap.path()).toBe('out.json')
+      it("--output passes output path to writer", async () => {
+        await main([root, "--output", "out.json"], cap)
+        expect(cap.path()).toBe("out.json")
         const index = JSON.parse(cap.output())
-        expect(index['src/math.js'].exports).toEqual(['add', 'subtract'])
+        expect(index["src/math.js"].exports).toEqual(["add", "subtract"])
       })
 
-      it('-o passes output path to writer', async () => {
-        await main([root, '-o', 'out.json'], cap)
-        expect(cap.path()).toBe('out.json')
+      it("-o passes output path to writer", async () => {
+        await main([root, "-o", "out.json"], cap)
+        expect(cap.path()).toBe("out.json")
         const index = JSON.parse(cap.output())
-        expect(Object.keys(index)).toContain('src/calc.js')
+        expect(Object.keys(index)).toContain("src/calc.js")
       })
 
-      it('--file shows detail for a single file', async () => {
-        await main([root, '--file', 'src/math.js', '--compact'], cap)
+      it("--file shows detail for a single file", async () => {
+        await main([root, "--file", "src/math.js", "--compact"], cap)
         const result = JSON.parse(cap.output())
-        expect(Object.keys(result)).toEqual(['src/math.js'])
-        expect(result['src/math.js'].exports).toEqual(['add', 'subtract'])
-        expect(result['src/math.js'].lines).toBe(2)
+        expect(Object.keys(result)).toEqual(["src/math.js"])
+        expect(result["src/math.js"].exports).toEqual(["add", "subtract"])
+        expect(result["src/math.js"].lines).toBe(2)
       })
 
-      it('--dependents-of lists files that import the target', async () => {
-        await main([root, '--dependents-of', 'src/math.js', '--compact'], cap)
+      it("--dependents-of lists files that import the target", async () => {
+        await main([root, "--dependents-of", "src/math.js", "--compact"], cap)
         const result = JSON.parse(cap.output())
-        expect(Object.keys(result).sort()).toEqual(['src/calc.js', 'src/main.js'])
+        expect(Object.keys(result).sort()).toEqual([
+          "src/calc.js",
+          "src/main.js"
+        ])
       })
 
-      it('--dependents-of for leaf file outputs empty object', async () => {
-        await main([root, '--dependents-of', 'src/main.js', '--compact'], cap)
+      it("--dependents-of for leaf file outputs empty object", async () => {
+        await main([root, "--dependents-of", "src/main.js", "--compact"], cap)
         expect(JSON.parse(cap.output())).toEqual({})
       })
 
-      it('--dependents-of --transitive returns full transitive closure', async () => {
-        await main([root, '--dependents-of', 'src/math.js', '--transitive', '--compact'], cap)
+      it("--dependents-of --transitive returns full transitive closure", async () => {
+        await main(
+          [root, "--dependents-of", "src/math.js", "--transitive", "--compact"],
+          cap
+        )
         const result = JSON.parse(cap.output())
-        expect(Object.keys(result).sort()).toEqual(['src/calc.js', 'src/main.js'])
+        expect(Object.keys(result).sort()).toEqual([
+          "src/calc.js",
+          "src/main.js"
+        ])
       })
 
-      it('--dependents-of --transitive walks multi-hop chains', async () => {
+      it("--dependents-of --transitive walks multi-hop chains", async () => {
         const chainRoot = setupFixture({
-          'a.js': 'export const a = 1\n',
-          'b.js': "import { a } from './a.js'\nexport const b = a\n",
-          'c.js': "import { b } from './b.js'\nexport const c = b\n",
+          "a.js": "export const a = 1\n",
+          "b.js": "import { a } from './a.js'\nexport const b = a\n",
+          "c.js": "import { b } from './b.js'\nexport const c = b\n"
         })
         try {
-          await main([chainRoot, '--dependents-of', 'a.js', '--transitive', '--compact'], cap)
+          await main(
+            [chainRoot, "--dependents-of", "a.js", "--transitive", "--compact"],
+            cap
+          )
           const result = JSON.parse(cap.output())
-          expect(Object.keys(result).sort()).toEqual(['b.js', 'c.js'])
+          expect(Object.keys(result).sort()).toEqual(["b.js", "c.js"])
         } finally {
           rmdir(chainRoot)
         }
       })
 
-      it('--files-only combined with --dependents-of --transitive lists paths', async () => {
-        await main([root, '--files-only', '--dependents-of', 'src/math.js', '--transitive', '--compact'], cap)
+      it("--files-only combined with --dependents-of --transitive lists paths", async () => {
+        await main(
+          [
+            root,
+            "--files-only",
+            "--dependents-of",
+            "src/math.js",
+            "--transitive",
+            "--compact"
+          ],
+          cap
+        )
         const result = JSON.parse(cap.output())
-        expect(result).toEqual(['src/calc.js', 'src/main.js'])
+        expect(result).toEqual(["src/calc.js", "src/main.js"])
       })
 
-      it('--dependencies-of lists modules imported by the target', async () => {
-        await main([root, '--dependencies-of', 'src/main.js', '--compact'], cap)
+      it("--dependencies-of lists modules imported by the target", async () => {
+        await main([root, "--dependencies-of", "src/main.js", "--compact"], cap)
         const result = JSON.parse(cap.output())
-        expect(Object.keys(result)).toEqual(['src/main.js'])
-        expect(result['src/main.js'].dependencies.sort()).toEqual(['src/calc.js', 'src/math.js'])
+        expect(Object.keys(result)).toEqual(["src/main.js"])
+        expect(result["src/main.js"].dependencies.sort()).toEqual([
+          "src/calc.js",
+          "src/math.js"
+        ])
       })
 
-      it('--dependencies-of for file with no deps returns entry with empty dependencies', async () => {
-        await main([root, '--dependencies-of', 'src/math.js', '--compact'], cap)
+      it("--dependencies-of for file with no deps returns entry with empty dependencies", async () => {
+        await main([root, "--dependencies-of", "src/math.js", "--compact"], cap)
         const result = JSON.parse(cap.output())
-        expect(result['src/math.js'].dependencies).toEqual([])
-        expect(result['src/math.js'].exports).toEqual(['add', 'subtract'])
+        expect(result["src/math.js"].dependencies).toEqual([])
+        expect(result["src/math.js"].exports).toEqual(["add", "subtract"])
       })
 
-      it('defaults to pretty-printed JSON when stdout is a TTY', async () => {
+      it("defaults to pretty-printed JSON when stdout is a TTY", async () => {
         const origIsTTY = process.stdout.isTTY
         try {
           process.stdout.isTTY = true
           await main([root], cap)
-          const lines = cap.output().trim().split('\n')
+          const lines = cap.output().trim().split("\n")
           expect(lines.length).toBeGreaterThan(1)
-          expect(cap.output()).toContain('  ')
+          expect(cap.output()).toContain("  ")
           JSON.parse(cap.output())
         } finally {
           process.stdout.isTTY = origIsTTY
         }
       })
 
-      it('defaults to compact JSON when stdout is not a TTY', async () => {
+      it("defaults to compact JSON when stdout is not a TTY", async () => {
         const origIsTTY = process.stdout.isTTY
         try {
           process.stdout.isTTY = undefined
           await main([root], cap)
-          expect(cap.output().trim().split('\n')).toHaveLength(1)
+          expect(cap.output().trim().split("\n")).toHaveLength(1)
           JSON.parse(cap.output())
         } finally {
           process.stdout.isTTY = origIsTTY
         }
       })
 
-      it('--compact outputs single-line JSON', async () => {
-        await main([root, '--compact'], cap)
-        expect(cap.output().trim().split('\n')).toHaveLength(1)
+      it("--compact outputs single-line JSON", async () => {
+        await main([root, "--compact"], cap)
+        expect(cap.output().trim().split("\n")).toHaveLength(1)
         JSON.parse(cap.output())
       })
 
-      it('--pretty outputs 2-space indented JSON', async () => {
-        await main([root, '--pretty'], cap)
-        const lines = cap.output().trim().split('\n')
+      it("--pretty outputs 2-space indented JSON", async () => {
+        await main([root, "--pretty"], cap)
+        const lines = cap.output().trim().split("\n")
         expect(lines.length).toBeGreaterThan(1)
-        const indentedLine = lines.find(l => l.startsWith(' '))
+        const indentedLine = lines.find(l => l.startsWith(" "))
         expect(indentedLine).toMatch(/^ {2}\S/)
         JSON.parse(cap.output())
       })
 
-      it('-o defaults to pretty-printed JSON', async () => {
-        await main([root, '-o', 'out.json'], cap)
-        const lines = cap.output().trim().split('\n')
+      it("-o defaults to pretty-printed JSON", async () => {
+        await main([root, "-o", "out.json"], cap)
+        const lines = cap.output().trim().split("\n")
         expect(lines.length).toBeGreaterThan(1)
         JSON.parse(cap.output())
       })
 
-      it('--compact with -o writes compact JSON', async () => {
-        await main([root, '-o', 'out.json', '--compact'], cap)
-        expect(cap.output().trim().split('\n')).toHaveLength(1)
+      it("--compact with -o writes compact JSON", async () => {
+        await main([root, "-o", "out.json", "--compact"], cap)
+        expect(cap.output().trim().split("\n")).toHaveLength(1)
         JSON.parse(cap.output())
       })
 
-      it('--pretty with -o writes pretty JSON', async () => {
-        await main([root, '-o', 'out.json', '--pretty'], cap)
-        expect(cap.output().trim().split('\n').length).toBeGreaterThan(1)
+      it("--pretty with -o writes pretty JSON", async () => {
+        await main([root, "-o", "out.json", "--pretty"], cap)
+        expect(cap.output().trim().split("\n").length).toBeGreaterThan(1)
         JSON.parse(cap.output())
       })
 
-      it('--files-only outputs sorted file paths as a JSON array', async () => {
-        await main([root, '--files-only', '--compact'], cap)
+      it("--files-only outputs sorted file paths as a JSON array", async () => {
+        await main([root, "--files-only", "--compact"], cap)
         const result = JSON.parse(cap.output())
         expect(result).toEqual([
-          'src/calc.js', 'src/main.js', 'src/math.js', 'tests/math.test.js', 'xray.config.js'
+          "src/calc.js",
+          "src/main.js",
+          "src/math.js",
+          "tests/math.test.js",
+          "xray.config.js"
         ])
       })
 
-      it('--files-only combined with --dependents-of filters then lists paths', async () => {
-        await main([root, '--files-only', '--dependents-of', 'src/math.js', '--compact'], cap)
+      it("--files-only combined with --dependents-of filters then lists paths", async () => {
+        await main(
+          [root, "--files-only", "--dependents-of", "src/math.js", "--compact"],
+          cap
+        )
         const result = JSON.parse(cap.output())
-        expect(result).toEqual(['src/calc.js', 'src/main.js'])
+        expect(result).toEqual(["src/calc.js", "src/main.js"])
       })
 
-      it('--tests-for returns test files for target and its transitive dependents', async () => {
-        await main([root, '--tests-for', 'src/math.js', '--compact'], cap)
+      it("--tests-for returns test files for target and its transitive dependents", async () => {
+        await main([root, "--tests-for", "src/math.js", "--compact"], cap)
         const result = JSON.parse(cap.output())
-        expect(result).toEqual(['tests/math.test.js'])
+        expect(result).toEqual(["tests/math.test.js"])
       })
 
-      it('--tests-for for leaf file with no tests returns empty array', async () => {
-        await main([root, '--tests-for', 'src/main.js', '--compact'], cap)
+      it("--tests-for for leaf file with no tests returns empty array", async () => {
+        await main([root, "--tests-for", "src/main.js", "--compact"], cap)
         const result = JSON.parse(cap.output())
         expect(result).toEqual([])
       })
 
-      describe('errors', () => {
+      describe("errors", () => {
         let spy
 
         beforeEach(() => {
-          spy = vi.spyOn(output, 'error')
+          spy = vi.spyOn(output, "error")
         })
 
         afterEach(() => {
           spy.mockRestore()
         })
 
-        const printed = () => spy.mock.calls.flat().join('')
+        const printed = () => spy.mock.calls.flat().join("")
 
-        it('rejects unknown flag with singular error', async () => {
-          const code = await main([root, '--bogus', '--compact'], cap)
+        it("rejects unknown flag with singular error", async () => {
+          const code = await main([root, "--bogus", "--compact"], cap)
           expect(code).toBe(1)
           expect(spy.mock.calls[0][0]).toMatch(/^Unknown flag:/)
         })
 
-        it('rejects multiple unknown flags with plural error', async () => {
-          const code = await main([root, '--bogus', '--nope'], cap)
+        it("rejects multiple unknown flags with plural error", async () => {
+          const code = await main([root, "--bogus", "--nope"], cap)
           expect(code).toBe(1)
           const msg = spy.mock.calls[0][0]
           expect(msg).toMatch(/^Unknown flags: --bogus, --nope/)
         })
 
-        it('rejects conflicting query flags', async () => {
-          const code = await main([root, '--file', 'src/math.js', '--dependents-of', 'src/math.js'], cap)
+        it("rejects conflicting query flags", async () => {
+          const code = await main(
+            [root, "--file", "src/math.js", "--dependents-of", "src/math.js"],
+            cap
+          )
           expect(code).toBe(1)
-          expect(spy.mock.calls[0][0]).toMatch(/Conflicting query flags: --file, --dependents-of\./)
+          expect(spy.mock.calls[0][0]).toMatch(
+            /Conflicting query flags: --file, --dependents-of\./
+          )
         })
 
-        it('rejects three conflicting query flags', async () => {
-          const code = await main([root, '--file', 'a', '--dependents-of', 'b', '--tests-for', 'c'], cap)
+        it("rejects three conflicting query flags", async () => {
+          const code = await main(
+            [root, "--file", "a", "--dependents-of", "b", "--tests-for", "c"],
+            cap
+          )
           expect(code).toBe(1)
-          expect(spy.mock.calls[0][0]).toMatch(/--file, --dependents-of, --tests-for/)
+          expect(spy.mock.calls[0][0]).toMatch(
+            /--file, --dependents-of, --tests-for/
+          )
         })
 
-        it('returns error for nonexistent scan directory, and says why on the next line', async () => {
+        it("returns error for nonexistent scan directory, and says why on the next line", async () => {
           // as main resolves it: on Windows, with a drive letter
-          const directory = resolve('/nonexistent/path')
-          const code = await main(['/nonexistent/path', '--compact'], cap)
+          const directory = resolve("/nonexistent/path")
+          const code = await main(["/nonexistent/path", "--compact"], cap)
           expect(code).toBe(1)
-          expect(printed()).toBe([
-            `Cannot scan directory: ${shownPath(directory)}\n`,
-            `ENOENT: no such file or directory, scandir '${directory}'\n`
-          ].join(''))
+          expect(printed()).toBe(
+            [
+              `Cannot scan directory: ${shownPath(directory)}\n`,
+              `ENOENT: no such file or directory, scandir '${directory}'\n`
+            ].join("")
+          )
         })
 
-        it('returns error, and says why, when the index cannot be written', async () => {
+        it("returns error, and says why, when the index cannot be written", async () => {
           const write = () => {
-            throw new Error('ENOSPC: no space left on device, write')
+            throw new Error("ENOSPC: no space left on device, write")
           }
-          const code = await main([root, '-o', 'out.json'], { write })
+          const code = await main([root, "-o", "out.json"], { write })
           expect(code).toBe(1)
-          expect(printed()).toBe('ENOSPC: no space left on device, write\n')
+          expect(printed()).toBe("ENOSPC: no space left on device, write\n")
         })
 
         // The failing isTTY check stands for any bug in preparing the index,
         // such as in sorting or serialising it
-        it('lets an error in preparing the index escape, for Node to report in full', async () => {
-          const isTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
-          Object.defineProperty(process.stdout, 'isTTY', {
-            get() { throw new TypeError('isTTY failed') },
+        it("lets an error in preparing the index escape, for Node to report in full", async () => {
+          const isTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY")
+          Object.defineProperty(process.stdout, "isTTY", {
+            get() {
+              throw new TypeError("isTTY failed")
+            },
             configurable: true
           })
           try {
             await expect(main([root], cap)).rejects.toThrow(TypeError)
-            expect(printed()).toBe('')
+            expect(printed()).toBe("")
           } finally {
-            if (isTTY) Object.defineProperty(process.stdout, 'isTTY', isTTY)
+            if (isTTY) Object.defineProperty(process.stdout, "isTTY", isTTY)
             else delete process.stdout.isTTY
           }
         })
 
-        it('returns error when flag is missing its value', async () => {
-          const code = await main(['--output'], cap)
+        it("returns error when flag is missing its value", async () => {
+          const code = await main(["--output"], cap)
           expect(code).toBe(1)
-          expect(spy.mock.calls[0][0]).toContain('--output requires a value')
+          expect(spy.mock.calls[0][0]).toContain("--output requires a value")
         })
       })
     })
 
-    describe('defaultWrite (no write option)', () => {
+    describe("defaultWrite (no write option)", () => {
       let spy
       beforeEach(() => {
-        spy = vi.spyOn(output, 'log').mockImplementation(() => true)
+        spy = vi.spyOn(output, "log").mockImplementation(() => true)
       })
       afterEach(() => {
         spy.mockRestore()
       })
 
-      it('writes to stdout when no output path given', async () => {
-        await main(['--help'])
+      it("writes to stdout when no output path given", async () => {
+        await main(["--help"])
         expect(spy).toHaveBeenCalled()
-        expect(spy.mock.calls[0][0]).toContain('Usage: xray')
+        expect(spy.mock.calls[0][0]).toContain("Usage: xray")
       })
 
-      it('writes to file when output path given', async () => {
+      it("writes to file when output path given", async () => {
         const root = setupFixture({
-          'src/a.js': 'export const x = 1\n'
+          "src/a.js": "export const x = 1\n"
         })
-        const outFile = join(root, 'result.json')
+        const outFile = join(root, "result.json")
         try {
-          await main([root, '-o', outFile, '--compact'])
+          await main([root, "-o", outFile, "--compact"])
           expect(spy).not.toHaveBeenCalled()
-          const content = readFileSync(outFile, 'utf-8')
+          const content = readFileSync(outFile, "utf-8")
           const index = JSON.parse(content)
-          expect(index['src/a.js']).toBeDefined()
+          expect(index["src/a.js"]).toBeDefined()
         } finally {
           rmdir(root)
         }
       })
     })
 
-    it('help includes --files-only', async () => {
-      await main(['--help'], cap)
-      expect(cap.output()).toContain('--files-only')
+    it("help includes --files-only", async () => {
+      await main(["--help"], cap)
+      expect(cap.output()).toContain("--files-only")
     })
 
-    it('help says that files outside the folder are not listed', async () => {
-      await main(['--help'], cap)
-      expect(cap.output()).toMatch(/Only the files in \[dir\] are read[^.]*not listed\./)
+    it("help says that files outside the folder are not listed", async () => {
+      await main(["--help"], cap)
+      expect(cap.output()).toMatch(
+        /Only the files in \[dir\] are read[^.]*not listed\./
+      )
     })
 
-    it('help includes --transitive', async () => {
-      await main(['--help'], cap)
-      expect(cap.output()).toContain('--transitive')
+    it("help includes --transitive", async () => {
+      await main(["--help"], cap)
+      expect(cap.output()).toContain("--transitive")
     })
 
-    it('help includes --tests-for', async () => {
-      await main(['--help'], cap)
-      expect(cap.output()).toContain('--tests-for')
+    it("help includes --tests-for", async () => {
+      await main(["--help"], cap)
+      expect(cap.output()).toContain("--tests-for")
     })
 
-    it('help includes --include', async () => {
-      await main(['--help'], cap)
-      expect(cap.output()).toContain('--include')
+    it("help includes --include", async () => {
+      await main(["--help"], cap)
+      expect(cap.output()).toContain("--include")
     })
 
-    describe('--include', () => {
+    describe("--include", () => {
       let root
 
       beforeAll(() => {
         root = setupFixture({
-          'src/app.js': 'export function main() { return 1 }\n',
-          'shared/utils.js': 'export function util() { return 2 }\n',
-          'vendor/lib.js': 'export function lib() { return 3 }\n'
+          "src/app.js": "export function main() { return 1 }\n",
+          "shared/utils.js": "export function util() { return 2 }\n",
+          "vendor/lib.js": "export function lib() { return 3 }\n"
         })
       })
 
@@ -620,46 +697,62 @@ describe('CLI Core', () => {
         rmdir(root)
       })
 
-      it('--include scans only specified directories', async () => {
-        await main([root, '--include', 'src', '--compact'], cap)
+      it("--include scans only specified directories", async () => {
+        await main([root, "--include", "src", "--compact"], cap)
         const index = JSON.parse(cap.output())
-        expect(Object.keys(index)).toEqual(['src/app.js'])
+        expect(Object.keys(index)).toEqual(["src/app.js"])
       })
 
-      it('multiple --include flags scan multiple directories', async () => {
-        await main([root, '--include', 'src', '--include', 'shared', '--compact'], cap)
+      it("multiple --include flags scan multiple directories", async () => {
+        await main(
+          [root, "--include", "src", "--include", "shared", "--compact"],
+          cap
+        )
         const index = JSON.parse(cap.output())
-        expect(Object.keys(index).sort()).toEqual(['shared/utils.js', 'src/app.js'])
+        expect(Object.keys(index).sort()).toEqual([
+          "shared/utils.js",
+          "src/app.js"
+        ])
       })
 
-      it('--include with --exclude narrows then removes', async () => {
+      it("--include with --exclude narrows then removes", async () => {
         const rootWithCoverage = setupFixture({
-          'src/app.js': 'export function main() {}\n',
-          'src/coverage/report.js': 'export function report() {}\n',
-          'shared/utils.js': 'export function util() {}\n'
+          "src/app.js": "export function main() {}\n",
+          "src/coverage/report.js": "export function report() {}\n",
+          "shared/utils.js": "export function util() {}\n"
         })
         try {
-          await main([rootWithCoverage, '--include', 'src', '--exclude', 'coverage', '--compact'], cap)
+          await main(
+            [
+              rootWithCoverage,
+              "--include",
+              "src",
+              "--exclude",
+              "coverage",
+              "--compact"
+            ],
+            cap
+          )
           const index = JSON.parse(cap.output())
-          expect(Object.keys(index)).toEqual(['src/app.js'])
+          expect(Object.keys(index)).toEqual(["src/app.js"])
         } finally {
           rmdir(rootWithCoverage)
         }
       })
     })
 
-    describe('--exclude', () => {
+    describe("--exclude", () => {
       let root
 
       beforeAll(() => {
         root = setupFixture({
-          'src/app.js': [
+          "src/app.js": [
             "import { helper } from './utils/helper.js'",
-            'export function main() { return helper() }'
-          ].join('\n'),
-          'src/utils/helper.js': 'export function helper() { return 1 }\n',
-          'src/coverage/report.js': 'export function report() {}\n',
-          'src/scripts/build.js': 'export function build() {}\n'
+            "export function main() { return helper() }"
+          ].join("\n"),
+          "src/utils/helper.js": "export function helper() { return 1 }\n",
+          "src/coverage/report.js": "export function report() {}\n",
+          "src/scripts/build.js": "export function build() {}\n"
         })
       })
 
@@ -667,19 +760,22 @@ describe('CLI Core', () => {
         rmdir(root)
       })
 
-      it('--exclude skips matching directories', async () => {
-        await main([root, '--exclude', 'coverage', '--compact'], cap)
+      it("--exclude skips matching directories", async () => {
+        await main([root, "--exclude", "coverage", "--compact"], cap)
         const index = JSON.parse(cap.output())
-        expect(Object.keys(index)).not.toContain('src/coverage/report.js')
-        expect(Object.keys(index)).toContain('src/app.js')
+        expect(Object.keys(index)).not.toContain("src/coverage/report.js")
+        expect(Object.keys(index)).toContain("src/app.js")
       })
 
-      it('multiple --exclude flags are additive', async () => {
-        await main([root, '--exclude', 'coverage', '--exclude', 'scripts', '--compact'], cap)
+      it("multiple --exclude flags are additive", async () => {
+        await main(
+          [root, "--exclude", "coverage", "--exclude", "scripts", "--compact"],
+          cap
+        )
         const index = JSON.parse(cap.output())
-        expect(Object.keys(index)).not.toContain('src/coverage/report.js')
-        expect(Object.keys(index)).not.toContain('src/scripts/build.js')
-        expect(Object.keys(index)).toContain('src/app.js')
+        expect(Object.keys(index)).not.toContain("src/coverage/report.js")
+        expect(Object.keys(index)).not.toContain("src/scripts/build.js")
+        expect(Object.keys(index)).toContain("src/app.js")
       })
     })
   })

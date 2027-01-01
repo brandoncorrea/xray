@@ -14,13 +14,12 @@ export function cacheForOneConfig(shared) {
     get(key) {
       lookups++
       if (lookups > MOST_LOOKUPS)
-        throw new Error('It extends others in too many ways.')
+        throw new Error("It extends others in too many ways.")
       const isGivenAgain = extended.has(key)
       // The first is the config it starts from. Given again, that one leads
       // get-tsconfig round the circle, which is an error.
-      if (lookups > 1 && isConfigText(key))
-        extended.add(key)
-      return isGivenAgain ? '{}' : shared.get(key)
+      if (lookups > 1 && isConfigText(key)) extended.add(key)
+      return isGivenAgain ? "{}" : shared.get(key)
     },
     has: key => shared.has(key),
     set: (key, found) => shared.set(key, found)
@@ -29,5 +28,5 @@ export function cacheForOneConfig(shared) {
 
 // A package.json is read for each path in the package that a config extends
 function isConfigText(key) {
-  return key.startsWith('readFileSync:') && !/[\\/]package\.json:/.test(key)
+  return key.startsWith("readFileSync:") && !/[\\/]package\.json:/.test(key)
 }

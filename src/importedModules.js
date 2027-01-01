@@ -1,8 +1,8 @@
-import { distinct } from './distinct.js'
-import { dottedName, endOf, fixedString } from './expressions.js'
-import { isString } from './isString.js'
-import { isScript } from './specifiers.js'
-import { nodesIn } from './syntaxNodes.js'
+import { distinct } from "./distinct.js"
+import { dottedName, endOf, fixedString } from "./expressions.js"
+import { isString } from "./isString.js"
+import { isScript } from "./specifiers.js"
+import { nodesIn } from "./syntaxNodes.js"
 
 // Gives the node that names the module, for each kind of node that loads
 // one or takes its types. A named export without a source gives null.
@@ -19,33 +19,33 @@ const MODULE_NAME_BY_NODE_TYPE = {
 // Functions that take a module's name first: they load it, find it, or
 // stand something in for it
 const LOADERS = new Set([
-  'require',
-  'module.require',
-  'require.resolve',
-  'import.meta.resolve',
-  'vi.mock',
-  'vi.doMock',
-  'vi.unmock',
-  'vi.doUnmock',
-  'vi.importActual',
-  'vi.importMock',
-  'jest.mock',
-  'jest.doMock',
-  'jest.setMock',
-  'jest.unmock',
-  'jest.dontMock',
-  'jest.requireActual',
-  'jest.requireMock',
-  'jest.createMockFromModule',
-  'jest.unstable_mockModule',
-  'mock.module',
-  't.mock.module'
+  "require",
+  "module.require",
+  "require.resolve",
+  "import.meta.resolve",
+  "vi.mock",
+  "vi.doMock",
+  "vi.unmock",
+  "vi.doUnmock",
+  "vi.importActual",
+  "vi.importMock",
+  "jest.mock",
+  "jest.doMock",
+  "jest.setMock",
+  "jest.unmock",
+  "jest.dontMock",
+  "jest.requireActual",
+  "jest.requireMock",
+  "jest.createMockFromModule",
+  "jest.unstable_mockModule",
+  "mock.module",
+  "t.mock.module"
 ])
 
-const REQUIRE_MAKERS = new Set(['createRequire', 'module.createRequire'])
+const REQUIRE_MAKERS = new Set(["createRequire", "module.createRequire"])
 
 // Functions that load every file that matches a pattern
-const PATTERN_LOADERS = new Set(['import.meta.glob', 'require.context'])
+const PATTERN_LOADERS = new Set(["import.meta.glob", "require.context"])
 
 // Gives, in the order of the source:
 // - imports: the specifiers that are fixed strings
@@ -65,38 +65,37 @@ export function importedModules(body, source) {
   return {
     imports: names.map(fixedString).filter(isString),
     scriptUrls: urls.map(fixedString).filter(isString),
-    computedImports: linesAt(source, computed.map(({ start }) => start))
+    computedImports: linesAt(
+      source,
+      computed.map(({ start }) => start)
+    )
   }
 }
 
 function mayName({ type }) {
-  return MODULE_NAME_BY_NODE_TYPE[type] || type === 'NewExpression'
+  return MODULE_NAME_BY_NODE_TYPE[type] || type === "NewExpression"
 }
 
 function moduleNameInCall(call) {
   const callee = calleeName(call)
-  if (PATTERN_LOADERS.has(callee))
-    return call
+  if (PATTERN_LOADERS.has(callee)) return call
   const [name] = call.arguments
   // vi.mock(import('./x')) names the module in a node of its own
-  if (LOADERS.has(callee) && name?.type !== 'ImportExpression')
-    return name
+  if (LOADERS.has(callee) && name?.type !== "ImportExpression") return name
 }
 
 // createRequire(import.meta.url)('./x') does what require('./x') does
 function calleeName({ callee }) {
-  return callee.type === 'CallExpression'
-    && REQUIRE_MAKERS.has(dottedName(callee.callee))
-    ? 'require'
+  return callee.type === "CallExpression" &&
+    REQUIRE_MAKERS.has(dottedName(callee.callee))
+    ? "require"
     : dottedName(callee)
 }
 
 function urlBesideModule({ type, callee, arguments: args }) {
-  if (type !== 'NewExpression' || dottedName(callee) !== 'URL')
-    return
+  if (type !== "NewExpression" || dottedName(callee) !== "URL") return
   const [path, base] = args
-  if (base && dottedName(base) === 'import.meta.url')
-    return path
+  if (base && dottedName(base) === "import.meta.url") return path
 }
 
 function isComputed(name) {
@@ -112,9 +111,13 @@ function endsAsScript(path) {
 function linesAt(source, positions) {
   let line = 1
   let counted = 0
-  return distinct(positions.toSorted((a, b) => a - b).map(position => {
-    line += source.slice(counted, position).split('\n').length - 1
-    counted = position
-    return line
-  }))
+  return distinct(
+    positions
+      .toSorted((a, b) => a - b)
+      .map(position => {
+        line += source.slice(counted, position).split("\n").length - 1
+        counted = position
+        return line
+      })
+  )
 }

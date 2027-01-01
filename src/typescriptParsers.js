@@ -1,4 +1,4 @@
-import { parse } from '@babel/parser'
+import { parse } from "@babel/parser"
 
 // Why Babel, when an acorn plugin would have kept one parser: on 5,717
 // TypeScript files from published npm packages, @sveltejs/acorn-typescript
@@ -10,8 +10,11 @@ import { parse } from '@babel/parser'
 // estree: build the node shapes acorn builds, so one reader serves both.
 // decoratorAutoAccessors: accessor fields.
 // deferredImportEvaluation: import defer, which TypeScript 5.9 accepts.
-const PLUGINS_FOR_EVERY_FILE =
-  ['estree', 'decoratorAutoAccessors', 'deferredImportEvaluation']
+const PLUGINS_FOR_EVERY_FILE = [
+  "estree",
+  "decoratorAutoAccessors",
+  "deferredImportEvaluation"
+]
 
 // With errorRecovery, Babel records some errors instead of throwing. Only
 // these, which valid TypeScript trips, are let through. Any other recorded
@@ -19,27 +22,28 @@ const PLUGINS_FOR_EVERY_FILE =
 // JavaScript file with one does.
 const TOLERATED_ERRORS = new Set([
   // a declare var merged with a class or interface of the same name
-  'VarRedeclaration',
+  "VarRedeclaration",
   // a namespace that exports a name imported in the module around it
-  'ModuleExportUndefined',
+  "ModuleExportUndefined",
   // a parameter decorator, when the standard decorators plugin parses
-  'UnsupportedParameterDecorator',
+  "UnsupportedParameterDecorator",
   // a decorated declare or abstract member, when the standard decorators
   // plugin parses: experimental decorators accept such a field, and tsc
   // rejects such a method or accessor only in its checker
-  'DecoratorAbstractMethod',
+  "DecoratorAbstractMethod",
   // an optional rest parameter: tsc rejects it only in its checker, which
   // a @ts-ignore comment silences
-  'PatternIsOptional',
+  "PatternIsOptional",
   // module Name {} for a namespace: TypeScript 5 accepts it, and
   // TypeScript 6 rejects it only in its checker
-  'InlineModuleDeclarationMustUseString'
+  "InlineModuleDeclarationMustUseString"
 ])
 
-export const typescriptParser = createTypescriptParser(['typescript'])
-export const tsxParser = createTypescriptParser(['typescript', 'jsx'])
-export const declarationParser =
-  createTypescriptParser([['typescript', { dts: true }]])
+export const typescriptParser = createTypescriptParser(["typescript"])
+export const tsxParser = createTypescriptParser(["typescript", "jsx"])
+export const declarationParser = createTypescriptParser([
+  ["typescript", { dts: true }]
+])
 
 // Babel stands in for acorn, behind acorn's parse(source, options) call
 function createTypescriptParser(languagePlugins) {
@@ -52,8 +56,9 @@ function createTypescriptParser(languagePlugins) {
         plugins: [...languagePlugins, ...PLUGINS_FOR_EVERY_FILE, decorators],
         errorRecovery: true
       })
-      const error =
-        errors.find(error => !TOLERATED_ERRORS.has(error.reasonCode))
+      const error = errors.find(
+        error => !TOLERATED_ERRORS.has(error.reasonCode)
+      )
       return error ? { error, readWholeFile: true } : { program }
     } catch (error) {
       return { error, readWholeFile: false }
@@ -66,9 +71,9 @@ function createTypescriptParser(languagePlugins) {
   // it parses as it always has.
   return {
     parse: (source, { sourceType }) => {
-      const legacy = attempt('decorators-legacy', source, sourceType)
+      const legacy = attempt("decorators-legacy", source, sourceType)
       if (legacy.program) return legacy.program
-      const standard = attempt('decorators', source, sourceType)
+      const standard = attempt("decorators", source, sourceType)
       if (standard.program) return standard.program
       throw syntaxError(legacy, standard)
     }

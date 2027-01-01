@@ -56,17 +56,18 @@ function stepBack(element, row) {
   if (element.isMany) return overMany(element, row)
   if (!element.choices) return overOne(element, row)
   const choices = element.choices.map(choice => stepsBack(choice, row))
-  if (element.mark === '!') return overOthers(choices, element, row)
-  const once = '*+'.includes(element.mark)
+  if (element.mark === "!") return overOthers(choices, element, row)
+  const once = "*+".includes(element.mark)
     ? overRepeated(choices, row)
     : overOneOf(choices, row)
-  return '*?'.includes(element.mark) ? orNothing(once, row) : once
+  return "*?".includes(element.mark) ? orNothing(once, row) : once
 }
 
 function overOne(element, row) {
-  return ends => ends
-    .filter(end => end > 0 && row.isTaken(element, end - 1))
-    .map(end => end - 1)
+  return ends =>
+    ends
+      .filter(end => end > 0 && row.isTaken(element, end - 1))
+      .map(end => end - 1)
 }
 
 function overMany(element, row) {

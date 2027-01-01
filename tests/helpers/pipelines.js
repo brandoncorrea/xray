@@ -1,12 +1,12 @@
-import { spawn } from 'node:child_process'
-import { openSync, closeSync, existsSync, statSync } from 'node:fs'
-import { devNull } from 'node:os'
-import { text } from 'node:stream/consumers'
-import { setTimeout as wait } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
+import { spawn } from "node:child_process"
+import { openSync, closeSync, existsSync, statSync } from "node:fs"
+import { devNull } from "node:os"
+import { text } from "node:stream/consumers"
+import { setTimeout as wait } from "node:timers/promises"
+import { fileURLToPath } from "node:url"
 
 const POLL_INTERVAL_MS = 10
-const CLI = fileURLToPath(new URL('../../src/cli.js', import.meta.url))
+const CLI = fileURLToPath(new URL("../../src/cli.js", import.meta.url))
 
 // The xray command line, as runInShell hands it to sh. A pipeline's exit
 // status is the reader's and not every sh has pipefail, so xray's own
@@ -24,15 +24,20 @@ const GUARD = "( trap '' PIPE; read _ <&4; kill -9 -$$ ) &"
 // what is left of the group, the guard included, is killed.
 export async function runInShell(pipeline, args, { env, signal }) {
   const script = `${GUARD} { ${pipeline}; } 4<&-; kill -9 -$$`
-  const shell = spawn('sh', ['-c', script, 'sh', process.execPath, CLI, ...args], {
-    stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'],
-    env: { ...process.env, ...env },
-    detached: true
-  })
+  const shell = spawn(
+    "sh",
+    ["-c", script, "sh", process.execPath, CLI, ...args],
+    {
+      stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
+      env: { ...process.env, ...env },
+      detached: true
+    }
+  )
   const [, output, errors, xrayStatus, held] = shell.stdio
-  signal.addEventListener('abort', () => held.destroy())
-  const [stdout, stderr, status] =
-    await Promise.all([output, errors, xrayStatus].map(stream => text(stream)))
+  signal.addEventListener("abort", () => held.destroy())
+  const [stdout, stderr, status] = await Promise.all(
+    [output, errors, xrayStatus].map(stream => text(stream))
+  )
   return { status: Number.parseInt(status, 10), stdout, stderr }
 }
 
@@ -42,31 +47,42 @@ export const viaShell = signal => ({
   readAll: args => runInShell(`${XRAY} | cat`, args, { signal }),
 
   // Reads 100 characters of one stream, and closes it
-  readStartOf: (stream, args) => runInShell(
-    stream === 'stdout' ? `${XRAY} | head -c 100`
-      : `${XRAY} 2>&1 >/dev/null | head -c 100`,
-    args, { signal }),
+  readStartOf: (stream, args) =>
+    runInShell(
+      stream === "stdout"
+        ? `${XRAY} | head -c 100`
+        : `${XRAY} 2>&1 >/dev/null | head -c 100`,
+      args,
+      { signal }
+    ),
 
   // The reader closes its end of the pipe and leaves a mark at $READER_GONE,
   // and only then does xray start
-  readNothing: (args, mark) => runInShell(
-    `{ until [ -e "$READER_GONE" ]; do sleep 0.01; done; ${XRAY}; } `
-      + '| { exec <&-; : >"$READER_GONE"; }',
-    args, { env: { READER_GONE: mark }, signal }),
+  readNothing: (args, mark) =>
+    runInShell(
+      `{ until [ -e "$READER_GONE" ]; do sleep 0.01; done; ${XRAY}; } ` +
+        '| { exec <&-; : >"$READER_GONE"; }',
+      args,
+      { env: { READER_GONE: mark }, signal }
+    ),
 
   // Gives xray one stream that refuses writes
-  refuse: (stream, args, env) => runInShell(
-    `${XRAY} ${stream === 'stdout' ? 1 : 2}</dev/null | cat`,
-    args, { env, signal }),
+  refuse: (stream, args, env) =>
+    runInShell(`${XRAY} ${stream === "stdout" ? 1 : 2}</dev/null | cat`, args, {
+      env,
+      signal
+    }),
 
   // Reads the warnings only once xray has written its index to the file.
   // Every warning comes before the index, so by then they fill the pipe
   // and the rest are waiting inside xray.
   readWarningsAfter: async (index, args) => {
     const { status, stdout } = await runInShell(
-      `${XRAY} 2>&1 >"$INDEX" `
-        + '| { until [ -s "$INDEX" ]; do sleep 0.01; done; cat; }',
-      args, { env: { INDEX: index }, signal })
+      `${XRAY} 2>&1 >"$INDEX" ` +
+        '| { until [ -s "$INDEX" ]; do sleep 0.01; done; cat; }',
+      args,
+      { env: { INDEX: index }, signal }
+    )
     return { status, stderr: stdout }
   }
 })
@@ -77,10 +93,11 @@ export const viaNode = signal => ({
 
   readStartOf: async (stream, args) => {
     const xray = startXray(args, { signal })
-    const other = xray[stream === 'stdout' ? 'stderr' : 'stdout']
-    xray[stream].once('data', () => xray[stream].destroy())
+    const other = xray[stream === "stdout" ? "stderr" : "stdout"]
+    xray[stream].once("data", () => xray[stream].destroy())
     const [status, unread] = await Promise.all([ended(xray), text(other)])
-    return stream === 'stdout' ? { status, stderr: unread }
+    return stream === "stdout"
+      ? { status, stderr: unread }
       : { status, stdout: unread }
   },
 
@@ -92,16 +109,18 @@ export const viaNode = signal => ({
   },
 
   refuse: async (stream, args, env) => {
-    const readOnly = openSync(devNull, 'r')
+    const readOnly = openSync(devNull, "r")
     try {
-      return await readBoth(startXray(args, { env, signal, [stream]: readOnly }))
+      return await readBoth(
+        startXray(args, { env, signal, [stream]: readOnly })
+      )
     } finally {
       closeSync(readOnly)
     }
   },
 
   readWarningsAfter: async (index, args) => {
-    const xray = startXray([...args, '-o', index], { signal })
+    const xray = startXray([...args, "-o", index], { signal })
     const status = ended(xray)
     await Promise.race([status, written(index, signal)])
     return { stderr: await text(xray.stderr), status: await status }
@@ -109,9 +128,12 @@ export const viaNode = signal => ({
 })
 
 // The signal, that of a test, ends xray when the test's time is up
-export function startXray(args, { env, signal, stdout = 'pipe', stderr = 'pipe' }) {
+export function startXray(
+  args,
+  { env, signal, stdout = "pipe", stderr = "pipe" }
+) {
   return spawn(process.execPath, [CLI, ...args], {
-    stdio: ['ignore', stdout, stderr],
+    stdio: ["ignore", stdout, stderr],
     env: { ...process.env, ...env },
     signal
   })
@@ -127,7 +149,7 @@ export async function readBoth(xray) {
 }
 
 function readUnlessClosed(stream) {
-  return !stream || stream.destroyed ? '' : text(stream)
+  return !stream || stream.destroyed ? "" : text(stream)
 }
 
 async function written(file, signal) {
@@ -138,9 +160,11 @@ async function written(file, signal) {
 // Gives the exit status, or fails when a signal ended xray
 function ended(xray) {
   return new Promise((resolve, reject) => {
-    xray.on('error', reject)
-    xray.on('close', (status, signal) => signal
-      ? reject(new Error(`xray was ended by ${signal}`))
-      : resolve(status))
+    xray.on("error", reject)
+    xray.on("close", (status, signal) =>
+      signal
+        ? reject(new Error(`xray was ended by ${signal}`))
+        : resolve(status)
+    )
   })
 }

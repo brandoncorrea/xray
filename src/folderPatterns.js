@@ -1,5 +1,5 @@
-import { createFolders } from './folders.js'
-import { placesIn } from './patternTree.js'
+import { createFolders } from "./folders.js"
+import { placesIn } from "./patternTree.js"
 
 // Each is kept until the end, and that takes memory as well
 const STEPS_TO_MEET = 5

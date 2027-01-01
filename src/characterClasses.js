@@ -14,8 +14,8 @@ const NAMED = {
   word: /[\p{L}\p{Nl}\p{Nd}\p{Pc}]/u,
   xdigit: /[A-Fa-f0-9]/
 }
-const NAME = RegExp(`^\\[:(${Object.keys(NAMED).join('|')}):\\]`)
-const LONGEST_NAME = '[:xdigit:]'.length
+const NAME = RegExp(`^\\[:(${Object.keys(NAMED).join("|")}):\\]`)
+const LONGEST_NAME = "[:xdigit:]".length
 
 // Gives a function that reads the class of characters at a place in a
 // pattern, such as [abc], [a-z], [!a-z] or [[:alpha:]_]. A ] at the start of
@@ -30,8 +30,8 @@ export function classReader(characters) {
   const closings = closingsFrom(characters)
 
   return function readClass(start) {
-    if (characters[start] !== '[') return undefined
-    const isNegated = ['!', '^'].includes(characters[start + 1])
+    if (characters[start] !== "[") return undefined
+    const isNegated = ["!", "^"].includes(characters[start + 1])
     const first = start + (isNegated ? 2 : 1)
     const end = closings[first + lengthAt(characters, first)]
     if (end === undefined) return undefined
@@ -49,9 +49,10 @@ export function classReader(characters) {
 function closingsFrom(characters) {
   const closings = []
   for (let index = characters.length - 1; index >= 0; index--)
-    closings[index] = characters[index] === ']'
-      ? index
-      : closings[index + lengthAt(characters, index)]
+    closings[index] =
+      characters[index] === "]"
+        ? index
+        : closings[index + lengthAt(characters, index)]
   return closings
 }
 
@@ -73,7 +74,7 @@ function memberAt(characters, index) {
       has: it => NAMED[name].test(it)
     }
   const [from, dash, to] = characters.slice(index, index + 3)
-  if (dash === '-' && to && !nameAt(characters, index + 2))
+  if (dash === "-" && to && !nameAt(characters, index + 2))
     return { length: 3, has: it => isBetween(from, it, to) }
   return { length: 1, only: from, has: it => it === from }
 }
@@ -90,7 +91,10 @@ function lengthAt(characters, index) {
 }
 
 function nameAt(characters, index) {
-  return characters[index] === '['
-    ? characters.slice(index, index + LONGEST_NAME).join('').match(NAME)?.[1]
+  return characters[index] === "["
+    ? characters
+        .slice(index, index + LONGEST_NAME)
+        .join("")
+        .match(NAME)?.[1]
     : undefined
 }

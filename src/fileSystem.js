@@ -1,5 +1,5 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { dirname, relative, sep } from 'node:path'
+import { readFileSync, realpathSync, statSync } from "node:fs"
+import { dirname, relative, sep } from "node:path"
 
 // A path that cannot be read, for whatever reason, counts as not there
 export function isFile(path) {
@@ -12,8 +12,8 @@ export function isFolder(path) {
 
 // Without the mark that some Windows programs put at the start of a file
 export function readText(path) {
-  const text = readFileSync(path, 'utf-8')
-  return text.startsWith('\uFEFF') ? text.slice(1) : text
+  const text = readFileSync(path, "utf-8")
+  return text.startsWith("\uFEFF") ? text.slice(1) : text
 }
 
 // The path without links in it, in the upper and lower case the disk has
@@ -30,7 +30,7 @@ export function realPath(path) {
 // node_modules may do so. All else there is from elsewhere.
 export function isOurs(path, folder) {
   const way = relative(realPath(folder), realPath(path))
-  return !way.split(sep).includes('node_modules')
+  return !way.split(sep).includes("node_modules")
 }
 
 // The folder itself, the folder it is in, and so on to the root

@@ -1,1 +1,1 @@
-export const isString = value => typeof value === 'string'
+export const isString = value => typeof value === "string"

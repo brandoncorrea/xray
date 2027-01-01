@@ -1,7 +1,7 @@
-import { isAbsolute, relative, resolve } from 'node:path'
-import { distinct } from './distinct.js'
-import { realPath } from './fileSystem.js'
-import { shownPath } from './shownPath.js'
+import { isAbsolute, relative, resolve } from "node:path"
+import { distinct } from "./distinct.js"
+import { realPath } from "./fileSystem.js"
+import { shownPath } from "./shownPath.js"
 
 // Gives a function that turns any path to a file, absolute or from the
 // folder scanned, into the paths that the index has for it: as named, and
@@ -10,7 +10,7 @@ import { shownPath } from './shownPath.js'
 // The folder scanned itself is '.'.
 export function createScanPaths(directory, isScanned) {
   const realDirectory = realPath(directory)
-  const pathIn = (folder, file) => shownPath(relative(folder, file)) || '.'
+  const pathIn = (folder, file) => shownPath(relative(folder, file)) || "."
   return path => {
     const file = resolve(directory, path)
     const asNamed = pathIn(directory, file)
@@ -36,5 +36,5 @@ export function typedFolder(directory, folder) {
 // Paths typed on Windows have \, which cannot be in a name there, and next
 // to never is anywhere else
 export function withSlashes(path) {
-  return path.replaceAll('\\', '/')
+  return path.replaceAll("\\", "/")
 }

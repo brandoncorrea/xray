@@ -1,10 +1,10 @@
-import { readdirSync } from 'node:fs'
-import { join, sep } from 'node:path'
-import { isFolder, realPath } from './fileSystem.js'
-import { charactersOf } from './namePatterns.js'
-import { remembering } from './remembering.js'
+import { readdirSync } from "node:fs"
+import { join, sep } from "node:path"
+import { isFolder, realPath } from "./fileSystem.js"
+import { charactersOf } from "./namePatterns.js"
+import { remembering } from "./remembering.js"
 
-const IGNORES_CASE = sep === '\\' || process.platform === 'darwin'
+const IGNORES_CASE = sep === "\\" || process.platform === "darwin"
 
 // To ask the disk takes as long as some hundred looks at a character
 const STEPS_TO_ASK = 100
@@ -51,11 +51,12 @@ export function createFolders(onStep) {
   // name. To ask the disk goes through the whole path for each.
   function createFolder(path, real) {
     const subfolderNamed = remembering(name =>
-      folderAt(pathOf(path, name), pathOf(real, name)))
+      folderAt(pathOf(path, name), pathOf(real, name))
+    )
     return {
       path,
       real,
-      above: () => folderAt(pathOf(path, '..')),
+      above: () => folderAt(pathOf(path, "..")),
       subfolders: () => contentOf(real).subfolders.values(),
       alikeNames: () => contentOf(real).alikeNames,
       named(name) {
@@ -77,13 +78,19 @@ function readContent(path, onStep) {
   // Each of these characters is kept, to compare it with patterns
   for (const { name } of subfolders) onStep(name.length)
   return {
-    subfolders: new Map(subfolders.map(({ name }) => [name, {
-      name,
-      characters: charactersOf(name, { ignoresCase: IGNORES_CASE }),
-      isShown: !name.startsWith('.')
-    }])),
-    alikeNames: links && new Set([...subfolders, ...links]
-      .map(({ name }) => alikeName(name))),
+    subfolders: new Map(
+      subfolders.map(({ name }) => [
+        name,
+        {
+          name,
+          characters: charactersOf(name, { ignoresCase: IGNORES_CASE }),
+          isShown: !name.startsWith(".")
+        }
+      ])
+    ),
+    alikeNames:
+      links &&
+      new Set([...subfolders, ...links].map(({ name }) => alikeName(name))),
     // Of a link, or of a name that the disk takes for another
     realPathOf: remembering(name => {
       if (isInstalled(name)) return undefined
@@ -101,5 +108,5 @@ function entriesIn(path) {
 }
 
 function isInstalled(name) {
-  return (IGNORES_CASE ? name.toLowerCase() : name) === 'node_modules'
+  return (IGNORES_CASE ? name.toLowerCase() : name) === "node_modules"
 }

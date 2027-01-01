@@ -1,7 +1,7 @@
-import { extname, join, relative, resolve } from 'node:path'
-import { isFolder } from './fileSystem.js'
-import { isInside } from './scanPaths.js'
-import { isScript } from './specifiers.js'
+import { extname, join, relative, resolve } from "node:path"
+import { isFolder } from "./fileSystem.js"
+import { isInside } from "./scanPaths.js"
+import { isScript } from "./specifiers.js"
 
 // Folders that hold what a build made, unless a tsconfig says so. The first
 // three hold nothing else. Some packages have their sources in the others.
@@ -32,10 +32,10 @@ function stemsIn(path, endingsLeft = MOST_ENDINGS) {
 }
 
 function sourceStems(folder, stem, configs) {
-  const rest = stem.replace(OUTPUT_FOLDERS, '')
+  const rest = stem.replace(OUTPUT_FOLDERS, "")
   return [
     configs.flatMap(config => sourcesByConfig(join(folder, stem), config)),
-    OUTPUT_FOLDERS.test(stem) ? [join(folder, 'src', rest)] : [],
+    OUTPUT_FOLDERS.test(stem) ? [join(folder, "src", rest)] : [],
     ONLY_OUTPUT.test(stem) ? [join(folder, rest)] : []
   ]
 }
@@ -43,7 +43,7 @@ function sourceStems(folder, stem, configs) {
 // TypeScript writes outDir/a/b.js for rootDir/a/b.ts. Without rootDir, it is
 // the folder that holds all the sources.
 function sourcesByConfig(file, { folder, outputs, rootDir }) {
-  const roots = rootDir ? [rootDir] : ['src', '.']
+  const roots = rootDir ? [rootDir] : ["src", "."]
   return outputs
     .map(output => relative(resolve(folder, output), file))
     .filter(isInside)
@@ -51,9 +51,11 @@ function sourcesByConfig(file, { folder, outputs, rootDir }) {
 }
 
 function isBuilt(folder, path, configs) {
-  return ONLY_OUTPUT.test(path)
-    || OUTPUT_FOLDERS.test(path) && isFolder(join(folder, 'src'))
-    || configs.some(config => writes(config, folder, join(folder, path)))
+  return (
+    ONLY_OUTPUT.test(path) ||
+    (OUTPUT_FOLDERS.test(path) && isFolder(join(folder, "src"))) ||
+    configs.some(config => writes(config, folder, join(folder, path)))
+  )
 }
 
 // Not so for a folder that holds the package, where TypeScript puts its
@@ -61,8 +63,10 @@ function isBuilt(folder, path, configs) {
 function writes({ folder: base, outputs }, folder, file) {
   return outputs
     .map(output => resolve(base, output))
-    .some(output => isInside(relative(output, file))
-      && !isInside(relative(output, folder)))
+    .some(
+      output =>
+        isInside(relative(output, file)) && !isInside(relative(output, folder))
+    )
 }
 
 function isScriptOrFolder(path) {

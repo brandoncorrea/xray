@@ -1,11 +1,14 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import output, { createConsoleOutput, createSilentOutput } from '../src/output.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import output, {
+  createConsoleOutput,
+  createSilentOutput
+} from "../src/output.js"
 
 function mockWrite(spyOn) {
-  return vi.spyOn(spyOn, 'write').mockImplementation(() => true)
+  return vi.spyOn(spyOn, "write").mockImplementation(() => true)
 }
 
-describe('Output', () => {
+describe("Output", () => {
   let stdoutSpy, stderrSpy
 
   beforeEach(() => {
@@ -19,35 +22,35 @@ describe('Output', () => {
     stderrSpy.mockRestore()
   })
 
-  describe('Console', () => {
+  describe("Console", () => {
     beforeEach(() => {
       output.configure(createConsoleOutput())
     })
 
-    it('log writes to stdout', () => {
-      output.log('hello')
-      expect(stdoutSpy).toHaveBeenCalledWith('hello')
+    it("log writes to stdout", () => {
+      output.log("hello")
+      expect(stdoutSpy).toHaveBeenCalledWith("hello")
     })
-    
-    it('error writes to stderr', () => {
-      output.error('oops')
-      expect(stderrSpy).toHaveBeenCalledWith('oops')
+
+    it("error writes to stderr", () => {
+      output.error("oops")
+      expect(stderrSpy).toHaveBeenCalledWith("oops")
     })
   })
 
-  describe('Silent', () => {
+  describe("Silent", () => {
     beforeEach(() => {
       output.configure(createSilentOutput())
     })
 
-    it('log does nothing', () => {
-      output.log('hello')
+    it("log does nothing", () => {
+      output.log("hello")
       expect(stdoutSpy).not.toHaveBeenCalled()
       expect(stderrSpy).not.toHaveBeenCalled()
     })
-    
-    it('error does nothing', () => {
-      output.error('oops')
+
+    it("error does nothing", () => {
+      output.error("oops")
       expect(stdoutSpy).not.toHaveBeenCalled()
       expect(stderrSpy).not.toHaveBeenCalled()
     })

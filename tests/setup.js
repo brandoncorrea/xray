@@ -1,3 +1,3 @@
-import output, { createSilentOutput } from '../src/output.js'
+import output, { createSilentOutput } from "../src/output.js"
 
 output.configure(createSilentOutput())

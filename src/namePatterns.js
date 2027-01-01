@@ -1,19 +1,19 @@
-import { classReader } from './characterClasses.js'
-import { fits } from './sequenceMatching.js'
+import { classReader } from "./characterClasses.js"
+import { fits } from "./sequenceMatching.js"
 
 // Keeps a hostile pattern from being deeper than functions can call each other
 const MOST_NESTED_GROUPS = 100
 
 // Stands for the dot of a hidden name. Only a dot that a pattern begins with
 // takes it. No name has a / in it.
-const HIDING_DOT = '/'
+const HIDING_DOT = "/"
 
 const isShown = forms => !forms.includes(HIDING_DOT)
 const ONE_CHARACTER = { takes: isShown }
 const ANY_CHARACTERS = { takes: isShown, isMany: true }
 const OPENING_DOT = {
-  text: '.',
-  takes: forms => forms.includes('.') || forms.includes(HIDING_DOT)
+  text: ".",
+  takes: forms => forms.includes(".") || forms.includes(HIDING_DOT)
 }
 
 // What a pattern without a / in it stands for, with the forms * ? [a-z] and
@@ -23,7 +23,7 @@ const OPENING_DOT = {
 export function readNamePattern(text) {
   const pattern = grouped(tokensOf([...text]))
   return pattern.every(element => element.text)
-    ? { name: pattern.map(element => element.text).join('') }
+    ? { name: pattern.map(element => element.text).join("") }
     : { fits: (characters, onStep) => fits(pattern, characters, onStep) }
 }
 
@@ -31,10 +31,12 @@ export function readNamePattern(text) {
 // more than one where upper and lower case are the same.
 export function charactersOf(name, { ignoresCase }) {
   const characters = [...name]
-  if (name.startsWith('.')) characters[0] = HIDING_DOT
-  return characters.map(character => ignoresCase
-    ? [character, character.toLowerCase(), character.toUpperCase()]
-    : [character])
+  if (name.startsWith(".")) characters[0] = HIDING_DOT
+  return characters.map(character =>
+    ignoresCase
+      ? [character, character.toLowerCase(), character.toUpperCase()]
+      : [character]
+  )
 }
 
 // The elements of the pattern, with a { mark } for each +( and | and ) that
@@ -43,8 +45,11 @@ function tokensOf(characters) {
   const readClass = classReader(characters)
   const tokens = []
   for (let index = 0; index < characters.length;) {
-    const token = readClass(index) ?? markAt(characters, index)
-      ?? { ...elementFor(characters[index]), length: 1 }
+    const token = readClass(index) ??
+      markAt(characters, index) ?? {
+        ...elementFor(characters[index]),
+        length: 1
+      }
     tokens.push(token.has ? elementForClass(token) : token)
     index += token.length
   }
@@ -53,15 +58,14 @@ function tokensOf(characters) {
 
 function markAt(characters, index) {
   const [first, second] = characters.slice(index, index + 2)
-  if ('!?@+*'.includes(first) && second === '(')
+  if ("!?@+*".includes(first) && second === "(")
     return { mark: `${first}(`, length: 2 }
-  if ('|)'.includes(first))
-    return { mark: first, length: 1 }
+  if ("|)".includes(first)) return { mark: first, length: 1 }
 }
 
 function elementFor(character) {
-  if (character === '*') return ANY_CHARACTERS
-  if (character === '?') return ONE_CHARACTER
+  if (character === "*") return ANY_CHARACTERS
+  if (character === "?") return ONE_CHARACTER
   return exactly(character)
 }
 
@@ -79,10 +83,9 @@ function grouped(tokens) {
   const open = [{ choices: [[]] }]
   for (const token of tokens)
     if (token.mark) addMark(open, token.mark)
-    else if (token.text === '.' && isAtStart(open)) add(open, OPENING_DOT)
+    else if (token.text === "." && isAtStart(open)) add(open, OPENING_DOT)
     else add(open, token)
-  while (open.length > 1)
-    addUnclosed(open, open.pop())
+  while (open.length > 1) addUnclosed(open, open.pop())
   return open[0].choices[0]
 }
 
@@ -92,13 +95,14 @@ function addMark(open, mark) {
   const group = open.at(-1)
   if (isOpening && open.length <= MOST_NESTED_GROUPS)
     open.push({ opening: mark, choices: [[]] })
-  else if (isOpening || !group.opening)
-    addText(open, mark)
-  else if (mark === '|')
-    group.choices.push([])
+  else if (isOpening || !group.opening) addText(open, mark)
+  else if (mark === "|") group.choices.push([])
   else {
     open.pop()
-    const { opening: [mark], choices } = group
+    const {
+      opening: [mark],
+      choices
+    } = group
     add(open, { mark, choices, takes: isShown })
   }
 }
@@ -106,7 +110,7 @@ function addMark(open, mark) {
 // What opened a group that nothing closes is text, and so are its |
 function addUnclosed(open, { opening, choices }) {
   choices.forEach((choice, index) => {
-    addText(open, index ? '|' : opening)
+    addText(open, index ? "|" : opening)
     choice.forEach(element => add(open, element))
   })
 }

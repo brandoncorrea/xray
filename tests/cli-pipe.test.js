@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
-import { spawnSync } from 'node:child_process'
-import { once } from 'node:events'
-import { linkSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
-import { pathToFileURL } from 'node:url'
-import { setupFixture } from './helpers/fixtures.js'
-import { HANG_LIMIT_MS } from './helpers/hangLimit.js'
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest"
+import { spawnSync } from "node:child_process"
+import { once } from "node:events"
+import { linkSync, readFileSync, rmSync } from "node:fs"
+import { join } from "node:path"
+import { setTimeout as wait } from "node:timers/promises"
+import { pathToFileURL } from "node:url"
+import { setupFixture } from "./helpers/fixtures.js"
+import { HANG_LIMIT_MS } from "./helpers/hangLimit.js"
 import {
   readBoth,
   runInShell,
@@ -14,15 +14,15 @@ import {
   viaNode,
   viaShell,
   XRAY
-} from './helpers/pipelines.js'
+} from "./helpers/pipelines.js"
 
 vi.setConfig({ testTimeout: HANG_LIMIT_MS })
 
 // Long paths make every output mode more than twice what a pipe holds, with
 // few files to scan. macOS takes none of more than 1024 characters.
 const MODULE_COUNT = 200
-const LONG_DIRECTORY_NAME = 'long-directory-name-'.repeat(10)
-const NESTED_DIRECTORY = Array(4).fill(LONG_DIRECTORY_NAME).join('/')
+const LONG_DIRECTORY_NAME = "long-directory-name-".repeat(10)
+const NESTED_DIRECTORY = Array(4).fill(LONG_DIRECTORY_NAME).join("/")
 const HUB = `src/${NESTED_DIRECTORY}/hub.js`
 // One test pattern keeps the scan, and so the test, fast
 const FAST_CONFIG = "export default { testPatterns: ['tests/**/*.test.js'] }\n"
@@ -33,9 +33,10 @@ const FAST_CONFIG = "export default { testPatterns: ['tests/**/*.test.js'] }\n"
 const READER_AFTER_FAILED_INDEX =
   '{ exec 4<"$INDEX"; exec 4<&-; sleep 0.1; cat; }'
 const READER_DELAY_MS = 1000
-const CONFIG_KEEPING_A_TIMER = 'setInterval(() => {}, 1000)\nexport default {}\n'
+const CONFIG_KEEPING_A_TIMER =
+  "setInterval(() => {}, 1000)\nexport default {}\n"
 const CONFIG_EXITING_ON_NEXT_TICK =
-  'process.nextTick(() => process.exit(3))\nexport default {}\n'
+  "process.nextTick(() => process.exit(3))\nexport default {}\n"
 const CONFIG_RAISING_A_WARNING =
   "process.emitWarning('config: careful')\nexport default {}\n"
 // A config that writes to a stream itself, as code that runs at load may
@@ -45,22 +46,23 @@ const configWritingTo = stream =>
 // then is, the preload's file and its code
 const PRELOADS = [
   [
-    'a plain value',
-    'plain-value.mjs',
+    "a plain value",
+    "plain-value.mjs",
     "Object.defineProperty(process, 'stdout', { value: process.stdout, " +
-      'writable: true, configurable: true, enumerable: true })\n'
+      "writable: true, configurable: true, enumerable: true })\n"
   ],
   [
-    'fixed so that it cannot be redefined',
-    'fixed.mjs',
+    "fixed so that it cannot be redefined",
+    "fixed.mjs",
     "Object.defineProperty(process, 'stdout', { configurable: false })\n"
   ]
 ]
 // Opens a terminal, closes its far end as a terminal window does when it is
 // shut, puts the near end on file descriptor $1 and runs the rest of the line
-const ON_GONE_TERMINAL = "python3 -I -c 'import os, pty, sys; far, near = pty.openpty(); os.close(far); os.dup2(near, int(sys.argv[1])); os.execvp(sys.argv[2], sys.argv[2:])'"
+const ON_GONE_TERMINAL =
+  "python3 -I -c 'import os, pty, sys; far, near = pty.openpty(); os.close(far); os.dup2(near, int(sys.argv[1])); os.execvp(sys.argv[2], sys.argv[2:])'"
 
-const onWindows = process.platform === 'win32'
+const onWindows = process.platform === "win32"
 
 // Runs the tests once for each way of joining xray to a reader. On Linux and
 // macOS both run, and Windows has no sh. Pipes there are another matter:
@@ -68,18 +70,20 @@ const onWindows = process.platform === 'win32'
 // somebody reads, and has no output left to lose when it ends.
 function describeForEach(name, defineTests) {
   const readBy = createReader =>
-    it.extend('reader', ({ signal }) => createReader(signal))
-  describe.skipIf(onWindows)(`${name}, with sh, which Windows lacks`,
-    () => defineTests(readBy(viaShell)))
+    it.extend("reader", ({ signal }) => createReader(signal))
+  describe.skipIf(onWindows)(`${name}, with sh, which Windows lacks`, () =>
+    defineTests(readBy(viaShell))
+  )
   describe(`${name}, with Node`, () => defineTests(readBy(viaNode)))
 }
 
 function largeProject() {
   const root = setupFixture({
-    'xray.config.js': FAST_CONFIG,
-    [HUB]: 'export const hub = 1\n',
-    [moduleFile(0)]: "import { hub } from './hub.js'\nexport const value = hub\n",
-    [testFile(0)]: ''
+    "xray.config.js": FAST_CONFIG,
+    [HUB]: "export const hub = 1\n",
+    [moduleFile(0)]:
+      "import { hub } from './hub.js'\nexport const value = hub\n",
+    [testFile(0)]: ""
   })
   linkCopies(root, moduleFile)
   linkCopies(root, testFile)
@@ -88,8 +92,8 @@ function largeProject() {
 
 function unparseableProject() {
   const root = setupFixture({
-    'xray.config.js': FAST_CONFIG,
-    [moduleFile(0)]: 'export const = 1\n'
+    "xray.config.js": FAST_CONFIG,
+    [moduleFile(0)]: "export const = 1\n"
   })
   linkCopies(root, moduleFile)
   return root
@@ -117,7 +121,7 @@ function completeWarningsIn(printed) {
   return warnings
 }
 
-describeForEach('CLI writing into a pipe', it => {
+describeForEach("CLI writing into a pipe", it => {
   let root
 
   beforeAll(() => {
@@ -129,46 +133,58 @@ describeForEach('CLI writing into a pipe', it => {
   })
 
   it.for([
-    ['default', []],
-    ['--compact', ['--compact']],
-    ['--pretty', ['--pretty']],
-    ['--files-only', ['--files-only']],
-    ['--file', ['--file', HUB]],
-    ['--dependents-of', ['--dependents-of', HUB]],
-    ['--dependents-of --transitive', ['--dependents-of', HUB, '--transitive']],
-    ['--dependencies-of', ['--dependencies-of', HUB]],
-    ['--tests-for', ['--tests-for', HUB]]
-  ])('delivers the whole %s output to the reader', async ([, flags], { reader }) => {
-    const { stdout } = await reader.readAll([root, ...flags])
-    // Lost bytes are always the last ones: no shorter JSON text would parse
-    JSON.parse(stdout)
-    expect(stdout.at(-1)).toBe('\n')
-  })
+    ["default", []],
+    ["--compact", ["--compact"]],
+    ["--pretty", ["--pretty"]],
+    ["--files-only", ["--files-only"]],
+    ["--file", ["--file", HUB]],
+    ["--dependents-of", ["--dependents-of", HUB]],
+    ["--dependents-of --transitive", ["--dependents-of", HUB, "--transitive"]],
+    ["--dependencies-of", ["--dependencies-of", HUB]],
+    ["--tests-for", ["--tests-for", HUB]]
+  ])(
+    "delivers the whole %s output to the reader",
+    async ([, flags], { reader }) => {
+      const { stdout } = await reader.readAll([root, ...flags])
+      // Lost bytes are always the last ones: no shorter JSON text would parse
+      JSON.parse(stdout)
+      expect(stdout.at(-1)).toBe("\n")
+    }
+  )
 
-  it('ends quietly with its usual exit code when the reader stops early', async ({ reader }) => {
-    const { status, stderr } = await reader.readStartOf('stdout', [root])
-    expect(stderr).toBe('')
+  it("ends quietly with its usual exit code when the reader stops early", async ({
+    reader
+  }) => {
+    const { status, stderr } = await reader.readStartOf("stdout", [root])
+    expect(stderr).toBe("")
     expect(status).toBe(0)
   })
 
-  it('ends quietly with its usual exit code when the reader has gone before it starts', async ({ reader }) => {
-    const { status, stderr } =
-      await reader.readNothing([root], join(root, 'reader-gone'))
-    expect(stderr).toBe('')
+  it("ends quietly with its usual exit code when the reader has gone before it starts", async ({
+    reader
+  }) => {
+    const { status, stderr } = await reader.readNothing(
+      [root],
+      join(root, "reader-gone")
+    )
+    expect(stderr).toBe("")
     expect(status).toBe(0)
   })
 
-  it.for(['stdout', 'stderr'])('writes the whole -o file with its usual exit code when %s refuses writes', async (stream, { reader }) => {
-    const file = join(root, `${stream}-refusing-writes.json`)
-    // One module's entry keeps the file small
-    const args = [root, '--file', moduleFile(0), '-o', file]
-    const { status } = await reader.refuse(stream, args)
-    JSON.parse(readFileSync(file, 'utf8'))
-    expect(status).toBe(0)
-  })
+  it.for(["stdout", "stderr"])(
+    "writes the whole -o file with its usual exit code when %s refuses writes",
+    async (stream, { reader }) => {
+      const file = join(root, `${stream}-refusing-writes.json`)
+      // One module's entry keeps the file small
+      const args = [root, "--file", moduleFile(0), "-o", file]
+      const { status } = await reader.refuse(stream, args)
+      JSON.parse(readFileSync(file, "utf8"))
+      expect(status).toBe(0)
+    }
+  )
 })
 
-describeForEach('CLI writing warnings into a pipe', it => {
+describeForEach("CLI writing warnings into a pipe", it => {
   let root
 
   beforeAll(() => {
@@ -181,54 +197,65 @@ describeForEach('CLI writing warnings into a pipe', it => {
 
   // On Windows xray cannot write its index before somebody reads the
   // warnings, since each write waits for the reader
-  it.skipIf(onWindows)('delivers every warning to a reader that starts once xray has written its index, which on Windows waits for the reader', async ({ reader }) => {
-    // One module's entry keeps the index small
-    const args = [root, '--file', moduleFile(0)]
-    const { stderr } =
-      await reader.readWarningsAfter(join(root, 'index.json'), args)
-    // and nothing else, such as a warning from Node about xray's listeners
-    expect(completeWarningsIn(stderr).join('')).toBe(stderr)
-  })
+  it.skipIf(onWindows)(
+    "delivers every warning to a reader that starts once xray has written its index, which on Windows waits for the reader",
+    async ({ reader }) => {
+      // One module's entry keeps the index small
+      const args = [root, "--file", moduleFile(0)]
+      const { stderr } = await reader.readWarningsAfter(
+        join(root, "index.json"),
+        args
+      )
+      // and nothing else, such as a warning from Node about xray's listeners
+      expect(completeWarningsIn(stderr).join("")).toBe(stderr)
+    }
+  )
 
-  it('delivers every warning, then why -o failed, to a reader that starts after a while', async ({ signal }) => {
-    const index = join(root, 'no-such-folder', 'index.json')
-    const xray = startXray([root, '-o', index], { signal })
+  it("delivers every warning, then why -o failed, to a reader that starts after a while", async ({
+    signal
+  }) => {
+    const index = join(root, "no-such-folder", "index.json")
+    const xray = startXray([root, "-o", index], { signal })
     // Nothing reads meanwhile. xray, if it did not wait, would end here. On
     // a busy computer the write may not have failed by now, and the test
     // then shows less: the one with a fifo, below, always waits for that.
-    await Promise.race([once(xray, 'exit'), wait(READER_DELAY_MS)])
+    await Promise.race([once(xray, "exit"), wait(READER_DELAY_MS)])
     const { status, stderr } = await readBoth(xray)
-    const warnings = completeWarningsIn(stderr).join('')
+    const warnings = completeWarningsIn(stderr).join("")
     expect(stderr.slice(warnings.length)).toMatch(/^ENOENT: [^\n]*\n$/)
     expect(status).toBe(1)
   })
 
-  it('keeps its usual exit code when the reader of warnings stops early', async ({ reader }) => {
-    const { status } = await reader.readStartOf('stderr', [root])
+  it("keeps its usual exit code when the reader of warnings stops early", async ({
+    reader
+  }) => {
+    const { status } = await reader.readStartOf("stderr", [root])
     expect(status).toBe(0)
   })
 
-  it('delivers the whole index to the reader when stderr refuses writes', async ({ reader }) => {
-    const { status, stdout } = await reader.refuse('stderr', [root])
+  it("delivers the whole index to the reader when stderr refuses writes", async ({
+    reader
+  }) => {
+    const { status, stdout } = await reader.refuse("stderr", [root])
     JSON.parse(stdout)
-    expect(stdout.at(-1)).toBe('\n')
+    expect(stdout.at(-1)).toBe("\n")
     expect(status).toBe(0)
   })
 })
 
-describeForEach('CLI with a config that writes for itself', it => {
+describeForEach("CLI with a config that writes for itself", it => {
   let toStderr, toStdout
 
   beforeAll(() => {
-    const app = { 'src/app.js': 'export const app = 1\n' }
+    const app = { "src/app.js": "export const app = 1\n" }
     toStderr = setupFixture({
       ...app,
-      'xray.config.js': configWritingTo('stderr')
+      "xray.config.js": configWritingTo("stderr")
     })
     toStdout = setupFixture({
       ...app,
-      'xray.config.js': configWritingTo('stdout'),
-      'src/broken.js': 'export const = 1\n'
+      "xray.config.js": configWritingTo("stdout"),
+      "src/broken.js": "export const = 1\n"
     })
   })
 
@@ -237,30 +264,34 @@ describeForEach('CLI with a config that writes for itself', it => {
       rmSync(root, { recursive: true, force: true })
   })
 
-  it('keeps its usual exit code when the config writes to a stderr that refuses writes', async ({ reader }) => {
-    const { status, stdout } = await reader.refuse('stderr', [toStderr])
+  it("keeps its usual exit code when the config writes to a stderr that refuses writes", async ({
+    reader
+  }) => {
+    const { status, stdout } = await reader.refuse("stderr", [toStderr])
     JSON.parse(stdout)
     expect(status).toBe(0)
   })
 
-  it('keeps its usual exit code when the config writes to a stdout that refuses writes', async ({ reader }) => {
-    const file = join(toStdout, 'index.json')
-    const args = [toStdout, '-o', file]
-    const { status, stderr } = await reader.refuse('stdout', args)
-    JSON.parse(readFileSync(file, 'utf8'))
+  it("keeps its usual exit code when the config writes to a stdout that refuses writes", async ({
+    reader
+  }) => {
+    const file = join(toStdout, "index.json")
+    const args = [toStdout, "-o", file]
+    const { status, stderr } = await reader.refuse("stdout", args)
+    JSON.parse(readFileSync(file, "utf8"))
     // The parse warning gives xray something to flush on stderr
     expect(stderr).toMatch(/^xray: warning: failed to parse [^\n]*\n$/)
     expect(status).toBe(0)
   })
 })
 
-describeForEach('CLI after a preload has redefined process.stdout', it => {
+describeForEach("CLI after a preload has redefined process.stdout", it => {
   let root
 
   beforeAll(() => {
     const files = PRELOADS.map(([, file, code]) => [`preloads/${file}`, code])
     root = setupFixture({
-      'src/app.js': 'export const app = 1\n',
+      "src/app.js": "export const app = 1\n",
       ...Object.fromEntries(files)
     })
   })
@@ -269,28 +300,31 @@ describeForEach('CLI after a preload has redefined process.stdout', it => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it.for(PRELOADS)('keeps its usual exit code when stdout refuses writes and is %s', async ([, file], { reader }) => {
-    const preload = pathToFileURL(join(root, 'preloads', file))
-    const env = { NODE_OPTIONS: `--import "${preload}"` }
-    const { status, stderr } = await reader.refuse('stdout', [root], env)
-    expect(stderr).toBe('')
-    expect(status).toBe(0)
-  })
+  it.for(PRELOADS)(
+    "keeps its usual exit code when stdout refuses writes and is %s",
+    async ([, file], { reader }) => {
+      const preload = pathToFileURL(join(root, "preloads", file))
+      const env = { NODE_OPTIONS: `--import "${preload}"` }
+      const { status, stderr } = await reader.refuse("stdout", [root], env)
+      expect(stderr).toBe("")
+      expect(status).toBe(0)
+    }
+  )
 })
 
-describeForEach('CLI ending', it => {
+describeForEach("CLI ending", it => {
   let root, exitingRoot, warningRoot
 
   beforeAll(() => {
-    const app = { 'src/app.js': 'export const app = 1\n' }
-    root = setupFixture({ ...app, 'xray.config.js': CONFIG_KEEPING_A_TIMER })
+    const app = { "src/app.js": "export const app = 1\n" }
+    root = setupFixture({ ...app, "xray.config.js": CONFIG_KEEPING_A_TIMER })
     exitingRoot = setupFixture({
       ...app,
-      'xray.config.js': CONFIG_EXITING_ON_NEXT_TICK
+      "xray.config.js": CONFIG_EXITING_ON_NEXT_TICK
     })
     warningRoot = setupFixture({
       ...app,
-      'xray.config.js': CONFIG_RAISING_A_WARNING
+      "xray.config.js": CONFIG_RAISING_A_WARNING
     })
   })
 
@@ -299,7 +333,9 @@ describeForEach('CLI ending', it => {
       rmSync(fixture, { recursive: true, force: true })
   })
 
-  it('ends once its output is delivered, whatever the config leaves running', async ({ reader }) => {
+  it("ends once its output is delivered, whatever the config leaves running", async ({
+    reader
+  }) => {
     const { status, stdout } = await reader.readAll([root])
     JSON.parse(stdout)
     expect(status).toBe(0)
@@ -308,8 +344,10 @@ describeForEach('CLI ending', it => {
   // As 0.1.0 does. xray waits to flush each stream that anything has
   // fetched, however briefly, and only that wait gives what the config
   // queued a chance to run.
-  it('ends before anything the config queued can run when nothing has fetched stdout or stderr', async ({ reader }) => {
-    const args = [exitingRoot, '-o', join(exitingRoot, 'index.json')]
+  it("ends before anything the config queued can run when nothing has fetched stdout or stderr", async ({
+    reader
+  }) => {
+    const args = [exitingRoot, "-o", join(exitingRoot, "index.json")]
     const { status } = await reader.readAll(args)
     expect(status).toBe(0)
   })
@@ -317,7 +355,9 @@ describeForEach('CLI ending', it => {
   // Even when the pipe takes the whole index at once, xray waits to flush
   // stdout, which it fetched to write the index, and Node prints the
   // warnings it has queued before xray ends
-  it('lets Node print the warnings the config raised, however little it wrote', async ({ reader }) => {
+  it("lets Node print the warnings the config raised, however little it wrote", async ({
+    reader
+  }) => {
     const { status, stdout, stderr } = await reader.readAll([warningRoot])
     JSON.parse(stdout)
     expect(stderr).toMatch(/Warning: config: careful\n/)
@@ -325,66 +365,87 @@ describeForEach('CLI ending', it => {
   })
 })
 
-const canShutTerminals = !onWindows
-  && spawnSync('python3', ['-I', '-c', 'import pty']).status === 0
+const canShutTerminals =
+  !onWindows && spawnSync("python3", ["-I", "-c", "import pty"]).status === 0
 
 // On Windows the tests of -o with a file stand for these
-describe.skipIf(onWindows)('CLI writing with -o to a stream or a fifo, for which Windows has no path', () => {
-  let root
+describe.skipIf(onWindows)(
+  "CLI writing with -o to a stream or a fifo, for which Windows has no path",
+  () => {
+    let root
 
-  beforeAll(() => {
-    root = unparseableProject()
-  })
+    beforeAll(() => {
+      root = unparseableProject()
+    })
 
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true })
-  })
+    afterAll(() => {
+      rmSync(root, { recursive: true, force: true })
+    })
 
-  it('delivers the whole index it writes with -o /dev/stdout', async ({ signal }) => {
-    const args = [root, '-o', '/dev/stdout']
-    const { status, stdout } = await runInShell(`${XRAY} | cat`, args, { signal })
-    JSON.parse(stdout)
-    expect(stdout.at(-1)).toBe('\n')
-    expect(status).toBe(0)
-  })
+    it("delivers the whole index it writes with -o /dev/stdout", async ({
+      signal
+    }) => {
+      const args = [root, "-o", "/dev/stdout"]
+      const { status, stdout } = await runInShell(`${XRAY} | cat`, args, {
+        signal
+      })
+      JSON.parse(stdout)
+      expect(stdout.at(-1)).toBe("\n")
+      expect(status).toBe(0)
+    })
 
-  it('delivers every warning, then why -o failed, to a reader that starts once the write has failed', async ({ signal }) => {
-    const index = join(root, 'index.fifo')
-    spawnSync('mkfifo', [index])
-    const pipeline = `${XRAY} 2>&1 >/dev/null | ${READER_AFTER_FAILED_INDEX}`
-    const args = [root, '-o', index]
-    const { status, stdout } = await runInShell(pipeline, args, { env: { INDEX: index }, signal })
-    const warnings = completeWarningsIn(stdout).join('')
-    expect(stdout).toBe(`${warnings}EPIPE: broken pipe, write\n`)
-    expect(status).toBe(1)
-  })
-})
+    it("delivers every warning, then why -o failed, to a reader that starts once the write has failed", async ({
+      signal
+    }) => {
+      const index = join(root, "index.fifo")
+      spawnSync("mkfifo", [index])
+      const pipeline = `${XRAY} 2>&1 >/dev/null | ${READER_AFTER_FAILED_INDEX}`
+      const args = [root, "-o", index]
+      const { status, stdout } = await runInShell(pipeline, args, {
+        env: { INDEX: index },
+        signal
+      })
+      const warnings = completeWarningsIn(stdout).join("")
+      expect(stdout).toBe(`${warnings}EPIPE: broken pipe, write\n`)
+      expect(status).toBe(1)
+    })
+  }
+)
 
 // Python shuts the terminal's far end. On Windows the tests of a stream that
 // refuses writes stand for these.
-describe.skipIf(!canShutTerminals)('CLI with a terminal that has gone, which takes Python and is not on Windows', () => {
-  let root
+describe.skipIf(!canShutTerminals)(
+  "CLI with a terminal that has gone, which takes Python and is not on Windows",
+  () => {
+    let root
 
-  beforeAll(() => {
-    root = setupFixture({ 'src/app.js': 'export const app = 1\n' })
-  })
+    beforeAll(() => {
+      root = setupFixture({ "src/app.js": "export const app = 1\n" })
+    })
 
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true })
-  })
+    afterAll(() => {
+      rmSync(root, { recursive: true, force: true })
+    })
 
-  it('ends as usual when stdout was on it and the index goes to a file', async ({ signal }) => {
-    const file = join(root, 'index.json')
-    const pipeline = `{ ${ON_GONE_TERMINAL} 1 "$@"; echo $? >&3; }`
-    const { status } = await runInShell(pipeline, [root, '-o', file], { signal })
-    JSON.parse(readFileSync(file, 'utf8'))
-    expect(status).toBe(0)
-  })
+    it("ends as usual when stdout was on it and the index goes to a file", async ({
+      signal
+    }) => {
+      const file = join(root, "index.json")
+      const pipeline = `{ ${ON_GONE_TERMINAL} 1 "$@"; echo $? >&3; }`
+      const { status } = await runInShell(pipeline, [root, "-o", file], {
+        signal
+      })
+      JSON.parse(readFileSync(file, "utf8"))
+      expect(status).toBe(0)
+    })
 
-  it('ends as usual when stderr was on it and xray has nothing to warn of', async ({ signal }) => {
-    const pipeline = `{ ${ON_GONE_TERMINAL} 2 "$@"; echo $? >&3; }`
-    const { status, stdout } = await runInShell(pipeline, [root], { signal })
-    JSON.parse(stdout)
-    expect(status).toBe(0)
-  })
-})
+    it("ends as usual when stderr was on it and xray has nothing to warn of", async ({
+      signal
+    }) => {
+      const pipeline = `{ ${ON_GONE_TERMINAL} 2 "$@"; echo $? >&3; }`
+      const { status, stdout } = await runInShell(pipeline, [root], { signal })
+      JSON.parse(stdout)
+      expect(status).toBe(0)
+    })
+  }
+)

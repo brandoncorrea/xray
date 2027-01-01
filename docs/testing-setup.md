@@ -10,7 +10,7 @@ printed spies on `output` or passes its own `write` to `main`.
 
 ## File Organization
 
-`src/` is flat, and so is `tests/`. A test file is named for the module it tests:
+`src/` is flat, and so is `tests/`. A test file is named for the module it tests. Among others:
 
 ```
 src/
@@ -22,6 +22,7 @@ src/
   parser.js
   resolveImports.js
   scan.js
+  testFiles.js
 tests/
   args.test.js
   cli.test.js
@@ -30,11 +31,16 @@ tests/
   cli-pipe.test.js              ← the real command, on real pipes
   filter.test.js
   parser.test.js
+  resolvers.test.js             ← what Node and TypeScript find, against what xray finds
   scan.test.js                  ← scan, and graph.js and resolveImports.js through it
-  scan-typescript.test.js
+  scan-typescript.test.js       ← one of several for a part of scan
+  testFiles.test.js
+  windows.test.js               ← Windows' paths, on any system
   setup.js
+  globalSetup.js                ← one temporary folder for a whole run
   helpers/
     fixtures.js                 ← setupFixture
+    scanning.js                 ← scanProject: a fixture, its index and its warnings
 ```
 
 Not every source file needs a test file — see "Implicit Coverage Is Real Coverage" in `/docs/testing-standards.md`.
@@ -59,7 +65,7 @@ Use `describe` for the unit under test and `it` with a plain string describing t
 ## Fixtures
 
 `setupFixture` writes a project to a new temp directory and returns its path. The test
-removes it:
+removes it, and `tests/globalSetup.js` removes what a hung or stopped run leaves:
 
 ```javascript
 import { describe, it, expect, afterEach } from 'vitest'
@@ -96,7 +102,8 @@ describe('scan', () => {
 
 - Mock at the boundary: stdout, stderr and the process. `cli-core.test.js` has a
   `fakeProcess` for `run`.
-- Don't mock the file system. Build a fixture.
+- Don't mock the file system. Build a fixture, unless none can produce the case on every
+  system, such as Windows' paths or a folder that can't be read.
 - Don't mock the parsers. Give them real source, unless no real source can produce the case.
 - Never mock the module under test.
 
@@ -104,8 +111,9 @@ describe('scan', () => {
 
 `cli-pipe.test.js` runs the real command, because only a real pipe shows whether the output
 arrives whole and what the exit code is. A new test belongs there only if it needs a real
-process. Give each one a limit, as `HANG_LIMIT_MS` does, so that a hang fails the test and
-leaves nothing running.
+process. `resolvers.test.js` starts Node too, to ask what it finds for an import. Give
+each one a limit, as `HANG_LIMIT_MS` does, so that a hang fails the test and leaves
+nothing running.
 
 ## Running Tests
 

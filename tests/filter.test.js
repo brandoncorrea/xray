@@ -29,11 +29,6 @@ describe('filterIndex', () => {
     expect(Object.keys(result)).toHaveLength(0)
   })
 
-  it('--file normalizes leading ./ in path', () => {
-    const result = filterIndex({ file: './src/app.js' }, index)
-    expect(Object.keys(result)).toEqual(['src/app.js'])
-  })
-
   it('--dependencies-of for unknown file returns empty object', () => {
     const result = filterIndex({ dependenciesOf: 'src/nope.js' }, index)
     expect(result).toEqual({})
@@ -95,6 +90,19 @@ describe('filterIndex', () => {
       }
       const result = filterIndex({ dependentsOf: 'src/a.js', transitive: true }, sparse)
       expect(Object.keys(result)).toEqual(['src/b.js'])
+    })
+
+    it('transitive goes once round files that import each other', () => {
+      const circular = {
+        'src/a.js': { dependencies: [], dependents: ['src/b.js'] },
+        'src/b.js': {
+          dependencies: ['src/a.js', 'src/c.js'],
+          dependents: ['src/c.js']
+        },
+        'src/c.js': { dependencies: ['src/b.js'], dependents: ['src/b.js'] }
+      }
+      const result = filterIndex({ dependentsOf: 'src/a.js', transitive: true }, circular)
+      expect(Object.keys(result)).toEqual(['src/b.js', 'src/c.js'])
     })
 
     it('--transitive without --dependents-of has no effect', () => {

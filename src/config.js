@@ -4,7 +4,9 @@ import { pathToFileURL } from 'node:url'
 import { DEFAULT_TEST_PATTERNS } from './testFiles.js'
 
 export const DEFAULTS = {
-  extensions: ['.js', '.jsx', '.ts', '.tsx', '.mts', '.cts'],
+  extensions: [
+    '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.astro'
+  ],
   exclude: [],
   include: [],
   testPatterns: DEFAULT_TEST_PATTERNS
@@ -23,5 +25,5 @@ export async function loadConfig(dir) {
 async function buildUserConfig(configPath) {
   const url = pathToFileURL(configPath).href
   const mod = await import(url)
-  return mod.default || {}
+  return mod.default
 }

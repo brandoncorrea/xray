@@ -8,6 +8,8 @@ export default {
     config: 'vitest.config.js',
     ...opts
   }),
-  timeout: 15000,
+  // Only for a mutant that never ends. Mutagen counts one that takes longer as
+  // killed, so this is far more than the tests take on a busy computer.
+  timeout: 120000,
   reportDir: 'reports/mutation'
 }

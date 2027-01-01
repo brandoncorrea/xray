@@ -1,32 +1,54 @@
-import { findTestFiles } from './testFiles.js'
+import { createTestFinder, testFileMatcher } from './testFiles.js'
 import { buildGraph } from './graph.js'
 import { distinct } from './distinct.js'
+import { remembering } from './remembering.js'
+import { typedFolder } from './scanPaths.js'
+import { warnOfNarrowScope } from './scanScope.js'
+import { warnOfShortfalls, warnOfUnreadFiles } from './shortfalls.js'
 
 export function scan(directory, options, config) {
-  const merged = { ...config }
-  if (options.include?.length)
-    merged.include = options.include
-  if (options.exclude?.length)
-    merged.exclude = distinctConcat(config.exclude, options.exclude)
+  const merged = mergeOptions(directory, options, config)
   const graph = buildGraph(directory, merged)
+  if (!options.filesOnly) {
+    warnOfShortfalls(graph.shortfalls())
+    warnOfUnreadFiles(graph.unreadByKind)
+    warnOfNarrowScope(directory, merged.include)
+  }
   return buildIndex(directory, graph, merged.testPatterns)
 }
 
+function mergeOptions(directory, options, config) {
+  const tidy = folders => folders.map(folder => typedFolder(directory, folder))
+  const include = tidy(options.include?.length ? options.include : config.include)
+  return {
+    ...config,
+    // The folder scanned itself, as . or '', leaves nothing out
+    include: include.includes('') ? [] : include,
+    exclude: distinctConcat(tidy(config.exclude), tidy(options.exclude ?? []))
+  }
+}
+
 function buildIndex(baseDir, graph, testPatterns) {
+  const findTestFiles = createTestFinder(baseDir, testPatterns)
+  const isTestFile = remembering(testFileMatcher(testPatterns))
+  const testsOf = file => distinctConcat(
+    findTestFiles(file),
+    graph.dependents(file).filter(isTestFile)
+  ).sort()
   const index = {}
   for (const file of graph.files())
-    index[file] = compileFileInfo(baseDir, graph, testPatterns, file)
+    index[file] = compileFileInfo(graph, testsOf, file)
   return index
 }
 
-function compileFileInfo(baseDir, graph, testPatterns, file) {
+function compileFileInfo(graph, testsOf, file) {
   const { exports, reExports } = graph.fileExports(file)
   return {
     exports,
     reExports,
     dependencies: graph.dependencies(file),
     dependents: graph.dependents(file),
-    tests: findTestFiles(file, baseDir, testPatterns),
+    tests: testsOf(file),
     lines: graph.lines(file)
   }
 }

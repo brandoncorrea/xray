@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { chmodSync, rmSync, symlinkSync } from 'node:fs'
+import { rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { scan } from '../src/scan.js'
 import { DEFAULTS, loadConfig } from '../src/config.js'
@@ -108,32 +108,21 @@ describe('scan', () => {
 
   it('keeps a specifier that names a symlink loop as written', () => {
     root = setupFixture({ 'src/main.js': "import loop from './loop'\n" })
-    symlinkSync('loop', join(root, 'src/loop'))
+    const loop = join(root, 'src/loop')
+    // A junction is the link that Windows lets anyone make
+    symlinkSync(loop, loop, 'junction')
 
     const result = scan(root, {}, defaults())
     expect(result['src/main.js'].dependencies).toEqual(['src/loop'])
   })
 
-  const cannotLockDirectories =
-    process.platform === 'win32' || process.getuid() === 0
+  it('keeps a specifier that the system refuses to look up as written', () => {
+    // No system takes a path with a null character in it
+    root = setupFixture({ 'src/main.js': "import secret from './a\\0b.js'\n" })
 
-  it.skipIf(cannotLockDirectories)(
-    'keeps a specifier into an unreadable directory as written', () => {
-      root = setupFixture({
-        'src/main.js': "import secret from './locked/secret.js'\n",
-        'src/locked/secret.js': 'export default 1\n'
-      })
-      const locked = join(root, 'src/locked')
-      chmodSync(locked, 0o000)
-
-      try {
-        const result = scan(root, { exclude: ['locked'] }, defaults())
-        expect(result['src/main.js'].dependencies)
-          .toEqual(['src/locked/secret.js'])
-      } finally {
-        chmodSync(locked, 0o755)
-      }
-    })
+    const result = scan(root, {}, defaults())
+    expect(result['src/main.js'].dependencies).toEqual(['src/a\0b.js'])
+  })
 
   it('scans .jsx files with correct exports and dependencies', () => {
     root = setupFixture({
@@ -347,6 +336,16 @@ describe('scan', () => {
     const result = scan(root, {}, defaults())
     expect(Object.keys(result)).toEqual(['src/app.js'])
     expect(Object.keys(result)).not.toContain('node_modules/lib/index.js')
+  })
+
+  it('excludes the .git folder automatically, but no other hidden one', () => {
+    root = setupFixture({
+      '.git/hooks/check.js': '',
+      '.config/lint.js': '',
+      'src/.git/config.js': ''
+    })
+    const result = scan(root, {}, defaults())
+    expect(Object.keys(result)).toEqual(['.config/lint.js'])
   })
 
   it('ignores non-relative imports', () => {

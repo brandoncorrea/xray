@@ -1,27 +1,60 @@
-import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { countByKind, discoverFiles } from './discoverFiles.js'
+import output from './output.js'
 import { analyzeFile } from './parser.js'
-import { resolveImports } from './resolveImports.js'
+import { createImportResolver } from './resolveImports.js'
+import { LISTS_MAY_BE_SHORT } from './shortfalls.js'
 
 export function buildGraph(baseDir, config) {
-  return wrapGraph(compileSources(baseDir, config))
+  const { files, others } = discoverFiles(baseDir, config)
+  const graph = compileSources(baseDir, files)
+  const unread = files.filter(file => graph[file].isUnread)
+  return {
+    ...wrapGraph(graph),
+    unreadByKind: countByKind([...others, ...unread])
+  }
 }
 
-function compileSources(baseDir, config) {
+function compileSources(baseDir, files) {
+  const scanned = new Set(files)
+  const resolveImports =
+    createImportResolver(baseDir, scanPath => scanned.has(scanPath))
   const graph = {}
-  for (const file of discoverFiles(baseDir, config))
-    graph[file] = compileSource(baseDir, file)
+  for (const file of files)
+    graph[file] = compileSource(baseDir, file, resolveImports)
   return graph
 }
 
-function compileSource(baseDir, file) {
+function compileSource(baseDir, file, resolveImports) {
   const absPath = join(baseDir, file)
-  const analysis = analyzeFile(absPath)
+  const { exports, reExports, lines, isUnread, computedImports, ...named } =
+    analyzeFile(absPath)
+  const { targets, problems } = follow(() => resolveImports(named, absPath), file)
   return {
-    imports: resolveImports(analysis.imports, absPath, baseDir),
-    exports: analysis.exports,
-    reExports: analysis.reExports,
-    lines: analysis.lines
+    isUnread,
+    imports: targets,
+    exports,
+    reExports,
+    lines,
+    shortfalls: [
+      ...computedImports
+        .map(line => ({ kind: 'computed', file, place: `${file}:${line}` })),
+      ...problems
+        .map(({ kind, specifier }) =>
+          ({ kind, file, place: `${specifier} in ${file}` }))
+    ]
+  }
+}
+
+// A failure here is a bug in xray. It is told, and leaves the lists of this
+// file short, so that no file ends a scan.
+function follow(resolve, file) {
+  try {
+    return resolve()
+  } catch ({ message }) {
+    output.error(`xray: warning: cannot follow the imports of ${file}, `
+      + `${LISTS_MAY_BE_SHORT}: ${message}\n`)
+    return { targets: [], problems: [] }
   }
 }
 
@@ -31,77 +64,22 @@ function wrapGraph(graph) {
   return {
     files: () => keys,
     dependencies: file => graph[file].imports,
-    dependents: file => reverseMap[file] || [],
+    dependents: file => reverseMap.get(file) ?? [],
     fileExports: file => ({
       exports: graph[file].exports,
       reExports: graph[file].reExports
     }),
-    lines: file => graph[file].lines
+    lines: file => graph[file].lines,
+    shortfalls: () => keys.flatMap(file => graph[file].shortfalls)
   }
 }
 
 function buildReverseMap(keys, graph) {
-  const reverse = {}
+  const reverse = new Map()
   for (const file of keys)
     for (const dep of graph[file].imports) {
-      if (!reverse[dep]) reverse[dep] = []
-      reverse[dep].push(file)
+      if (!reverse.has(dep)) reverse.set(dep, [])
+      reverse.get(dep).push(file)
     }
   return reverse
-}
-
-function discoverFiles(baseDir, config) {
-  const excludeRegExp = config.exclude.map(toExcludeRegExp)
-  return walk(baseDir, '', config.extensions, excludeRegExp, config.include)
-}
-
-function walk(baseDir, relDir, extensions, excludeRegExp, include) {
-  const files = []
-  for (const entry of fileEntries(baseDir, relDir)) {
-    const relPath = toRelativePath(relDir, entry.name)
-    if (entry.isDirectory()) {
-      if (isIncludedDirectory(entry, excludeRegExp, relPath))
-        files.push(...walk(baseDir, relPath, extensions, excludeRegExp, include))
-    } else if (isIncludedFile(relPath, extensions, excludeRegExp, include)) {
-      files.push(relPath)
-    }
-  }
-  return files
-}
-
-function fileEntries(baseDir, relDir) {
-  const absDir = join(baseDir, relDir)
-  return readdirSync(absDir, { withFileTypes: true })
-}
-
-function toRelativePath(relDir, entryName) {
-  return relDir ? relDir + '/' + entryName : entryName
-}
-
-function isIncludedDirectory(entry, excludeRegExp, relPath) {
-  return entry.name !== 'node_modules'
-    && !excludeRegExp.some(re => re.test(relPath + '/'))
-}
-
-function isIncludedFile(relPath, extensions, excludeRegExp, include) {
-  return hasExtension(relPath, extensions)
-    && !excludeRegExp.some(re => re.test(relPath))
-    && matchesInclude(relPath, include)
-}
-
-function hasExtension(file, extensions) {
-  return extensions.some(ext => file.endsWith(ext))
-}
-
-function matchesInclude(file, include) {
-  return !include.length
-    || include.some(dir => file.startsWith(dir + '/') || file === dir)
-}
-
-function toExcludeRegExp(exclusion) {
-  return RegExp(`(^|/)${escapeRegExp(exclusion)}/`)
-}
-
-function escapeRegExp(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

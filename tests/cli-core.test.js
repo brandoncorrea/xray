@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { Writable } from 'node:stream'
 import { main, run } from '../src/cli-core.js'
 import output from '../src/output.js'
+import { shownPath } from '../src/shownPath.js'
 import { setupFixture } from './helpers/fixtures.js'
 
 function captureOutput() {
@@ -194,6 +195,18 @@ describe('CLI Core', () => {
         expect(proc.exit).toHaveBeenCalledWith(0)
       })
 
+      it('writes nothing more to it while it waits', async () => {
+        const chunks = []
+        const stream = new Writable({
+          write(chunk, encoding, done) {
+            chunks.push(chunk)
+            done()
+          }
+        })
+        await run(holdingAsValue(fakeProcess('cli.js', '--version'), stream))
+        expect(chunks.join('')).toBe('')
+      })
+
       // Its getter cannot be wrapped, and fetching it would create the stream
       it('leaves alone a stream whose property cannot be redefined', async () => {
         const proc = fakeProcess('cli.js', '--version')
@@ -314,11 +327,6 @@ describe('CLI Core', () => {
         expect(result['src/math.js'].lines).toBe(2)
       })
 
-      it('--file for unknown file outputs empty object', async () => {
-        await main([root, '--file', 'src/nope.js', '--compact'], cap)
-        expect(JSON.parse(cap.output())).toEqual({})
-      })
-
       it('--dependents-of lists files that import the target', async () => {
         await main([root, '--dependents-of', 'src/math.js', '--compact'], cap)
         const result = JSON.parse(cap.output())
@@ -369,11 +377,6 @@ describe('CLI Core', () => {
         const result = JSON.parse(cap.output())
         expect(result['src/math.js'].dependencies).toEqual([])
         expect(result['src/math.js'].exports).toEqual(['add', 'subtract'])
-      })
-
-      it('--dependencies-of for unknown file outputs empty object', async () => {
-        await main([root, '--dependencies-of', 'src/nope.js', '--compact'], cap)
-        expect(JSON.parse(cap.output())).toEqual({})
       })
 
       it('defaults to pretty-printed JSON when stdout is a TTY', async () => {
@@ -462,12 +465,6 @@ describe('CLI Core', () => {
         expect(result).toEqual([])
       })
 
-      it('--tests-for for unknown file returns empty array', async () => {
-        await main([root, '--tests-for', 'src/nope.js', '--compact'], cap)
-        const result = JSON.parse(cap.output())
-        expect(result).toEqual([])
-      })
-
       describe('errors', () => {
         let spy
 
@@ -512,7 +509,7 @@ describe('CLI Core', () => {
           const code = await main(['/nonexistent/path', '--compact'], cap)
           expect(code).toBe(1)
           expect(printed()).toBe([
-            `Cannot scan directory: ${directory}\n`,
+            `Cannot scan directory: ${shownPath(directory)}\n`,
             `ENOENT: no such file or directory, scandir '${directory}'\n`
           ].join(''))
         })
@@ -586,6 +583,11 @@ describe('CLI Core', () => {
     it('help includes --files-only', async () => {
       await main(['--help'], cap)
       expect(cap.output()).toContain('--files-only')
+    })
+
+    it('help says that files outside the folder are not listed', async () => {
+      await main(['--help'], cap)
+      expect(cap.output()).toMatch(/Only the files in \[dir\] are read[^.]*not listed\./)
     })
 
     it('help includes --transitive', async () => {

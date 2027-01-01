@@ -1,6 +1,6 @@
 # @bwawan/xray
 
-Module index generator for JavaScript and TypeScript projects. Produces a JSON map of every source file with exports, dependencies, dependents, associated test files, and line counts.
+Module index generator for JavaScript, TypeScript and Astro projects. Produces a JSON map of every source file with exports, dependencies, dependents, associated test files, and line counts.
 
 Designed to help AI agents orient themselves in a codebase without reading every file.
 
@@ -10,9 +10,11 @@ Designed to help AI agents orient themselves in a codebase without reading every
 npm install -g @bwawan/xray
 ```
 
-Requires Node.js 26 or later. This is new in 0.2.0, and a breaking change: 0.1.0 declared no Node.js version.
+Requires Node.js 26 or later, on Linux, macOS or Windows. This is new in 0.2.0, and a breaking change: 0.1.0 declared no Node.js version.
 
 ## Usage
+
+Run xray at the root of the project, or give it that folder: it reads only the files in the folder it is given, so a file elsewhere that imports one of them is not listed.
 
 ```bash
 # Scan current directory, output JSON to stdout
@@ -49,6 +51,8 @@ xray backend/ --include src --include shared
 xray backend/ --exclude coverage --exclude dist
 ```
 
+On Windows, any path you give may have `\` or `/`, and may start with a drive letter. xray prints every path with `/`, on every system.
+
 ## Output Format
 
 xray outputs a JSON object keyed by relative file path. Each entry contains:
@@ -57,9 +61,9 @@ xray outputs a JSON object keyed by relative file path. Each entry contains:
 |----------------|------------|---------------------------------------------------|
 | `exports`      | `string[]` | Named and default exports (`'default'` for default), including TypeScript types and the names a destructuring export binds |
 | `reExports`    | `string[]` | Star re-export sources (`export * from '...'`)     |
-| `dependencies` | `string[]` | Modules this file imports (project-relative paths), including type-only imports, each listed once |
+| `dependencies` | `string[]` | Modules this file imports (project-relative paths), including type-only imports, each listed once. Packages from elsewhere are left out |
 | `dependents`   | `string[]` | Files that import this module, each listed once    |
-| `tests`        | `string[]` | Associated test files (by naming convention)       |
+| `tests`        | `string[]` | Test files that have its name or that import it    |
 | `lines`        | `number`   | Total line count of the source file                |
 
 Example output:
@@ -85,9 +89,107 @@ Example output:
 }
 ```
 
+## Imports
+
+These count as an import of a file, in JavaScript, TypeScript and Astro alike, wherever in the file they are:
+
+- `import … from './x'`, `import './x'`, `export … from './x'`, and `import x = require('./x')`
+- `import('./x')`, `require('./x')`, `require.resolve('./x')` and `import.meta.resolve('./x')`
+- a type written as `import('./x').Name` or `typeof import('./x')`
+- `module.require('./x')`, and `createRequire(import.meta.url)('./x')`
+- a mock: `vi.mock('./x')`, `jest.mock('./x')` and `mock.module('./x')`, and the functions beside them that take a module's name, such as `vi.importActual('./x')` and `jest.requireActual('./x')`
+- `new URL('./x.js', import.meta.url)`, when it names a JavaScript or TypeScript file that exists
+- `<script src="./x.ts">` in an `.astro` file
+
+The path must be a fixed string. For `import(name)`, `` import(`./${name}.js`) ``, `import.meta.glob('./*.js')` and `require.context('./pages')`, xray says on stderr where they are. It says so of a `new URL()` too when its path ends as a script's does, as in `` new URL(`./${name}.js`, import.meta.url) ``.
+
+### Which file a path names
+
+Which file `./x` names depends on who reads it: TypeScript, Node, or a bundler with settings of its own. xray cannot tell which of them reads your project, so it looks as each of them does, and lists every file that any of them finds. When there is only one, as in most projects, that is the one listed.
+
+- **TypeScript** takes the extension for a hint, and looks for the source first. `./x` is `x.ts`, `x.tsx`, `x.d.ts`, `x.js` or `x.jsx`, and so is `./x.js`, in that order. `./x.jsx` is the same with `x.tsx` and `x.jsx` before the others. `./x.mjs` is `x.mts`, `x.d.mts` or `x.mjs`, and `./x.cjs` likewise. For `./x.css` it reads `x.d.css.ts`.
+- **Node** takes the path as it is, and `require()` adds `.js` or `.json`.
+- **Bundlers** take the path as it is, or a TypeScript source for the JavaScript it names. To `./x` they add an extension, and which goes first is a setting. So each of `x.ts`, `x.tsx`, `x.js`, `x.jsx`, `x.mjs`, `x.cjs`, `x.mts`, `x.cts` and `x.json` that exists is listed.
+
+So with `x.ts` and `x.js` side by side, as when a project compiles in place, an importer of `./x` or `./x.js` is a dependent of both. A path to a `.ts` file that exists is that file alone.
+
+When no file has the name, `./x` may be a folder, and `./x/`, `.` and `..` always are. Then it is the main file that its `package.json` names, or else its `index`. For TypeScript that is `types` or `typings`, or else `main`; for Node `main`; and for bundlers any of those, `module`, `browser` and `source`. A package whose `package.json` has only `types` is thus that declaration and its `index.js`.
+
+A query or a fragment is left off, so `./x.svg?raw` is `x.svg`, and `%20` stands for a space.
+
+The path may also be absolute, or a `file:` URL. A path through a link is listed as the file it leads to, as Node does it, and as the link too when that is itself a file in the index. A path that names no file is listed as it is written, and xray warns about it.
+
+### Aliases
+
+A name that is no path is looked up in the order TypeScript has:
+
+1. In the `paths`, and then the `baseUrl`, of the `tsconfig.json` or `jsconfig.json` nearest to the importing file, by TypeScript's rules, with what that config `extends`. When it refers to other configs beside it, as `tsconfig.json` often does to `tsconfig.app.json`, theirs hold as well.
+2. In the `imports` of its own `package.json`, for a name that starts with `#`, by the rules for `exports` below.
+3. Among the packages.
+
+Node knows no aliases of a `tsconfig.json`. So when a package of the project has the name as well, the JavaScript that Node finds in it is listed too.
+
+An alias that only a bundler's configuration has is not followed, and gets a warning. Give it to TypeScript as well, in `paths`. A config that extends a package that is not installed gets a warning too, and is read without it. So does one that reaches others by `extends` in thousands of ways, which nobody writes by hand.
+
+### Packages of a workspace
+
+An import by package name, such as `@scope/shared/rules`, is followed to the file when the package is part of the project. xray looks from the importing file's folder up, as Node does, for:
+
+- the package the file is in, by its own name
+- a link in `node_modules` that leads to a folder of the project
+- a dependency that names a folder: `"shared": "file:../shared"`, or the same with `link:`, `portal:`, `workspace:` or nothing before the path
+- a dependency that gives a workspace package another name: `"shared": "workspace:@scope/shared@*"`, or the same with `npm:`
+- a workspace: `workspaces` in `package.json`, as a list or as `{ "packages": [...] }`, `packages` in `pnpm-workspace.yaml`, or `packages` in `lerna.json`. A pattern with `!` takes packages away. The patterns are those of Node's glob: `*`, `?`, `[a-z]`, `**` for any number of folders, lists as in `{apps,libs}` and `{1..9}`, and the groups `@(a|b)`, `?(a)`, `*(a)`, `+(a)` and `!(a)`. `*` and `**` find no hidden folder and no link, and nothing in `node_modules` is found. A few odd ones differ from Node: `!(web)*` is any name that does not begin with `web`. The lists in braces of a workspace may stand for 50,000 characters together, such as 2500 patterns of 20. A pattern whose lists go beyond that is left out with a warning, and after ten of those, all others with lists are too. xray also counts the steps it takes to read the patterns and look for the folders, and stops when they are too many, as with thousands of patterns such as `**/x*{1..4600}` in a thousand folders, or with a list of more than some 400,000 characters: that pattern and all after it are left out with the same warning
+
+No package manager needs to have run. A workspace package's name always means that package, even if a `package.json` asks for a version of it that the registry would supply. When two packages of a workspace have one name, the files of both are listed.
+
+The package's `exports` then give the file, by the rules of Node and TypeScript: the `.` entry, subpaths, patterns such as `./*` with the most specific first, `null` to shut a path out, conditions and arrays. What `exports` leaves out is not followed, and gets a warning. A package without `exports` gives any file in it by its path, and stands for its main files or its `index`, as a folder does. `typesVersions` are followed in both, whatever version of TypeScript they ask for.
+
+One import can name several files:
+
+- Node takes the first condition that holds, but which ones hold depends on who runs the code. xray follows them all, and lists each file that exists. With `{ "browser": "./web.js", "default": "./node.js" }`, an importer is a dependent of both. A condition after `default` counts too, since TypeScript goes on to it when `default` names no file; so does each entry of an array.
+- When a build writes the file, its source is listed too, whether or not the package has been built: `src/rules.ts` for `./dist/rules.js`. xray finds it as TypeScript does, by `outDir` or `declarationDir` and `rootDir` in any `tsconfig*.json` of the package. For other build tools, it takes `dist`, `build`, `lib`, `out`, `types`, `esm`, `cjs` and `es` for folders made from `src/`, and `dist`, `build` and `out` for ones made from the package's own folder as well. `rules.min.js` is taken for made from `rules`, and so on up to nine endings. When it finds no source, xray warns, before the build as after it. In a package without `src/`, `lib`, `types`, `esm`, `cjs` and `es` may hold the sources themselves, and get no warning.
+
+### When a list may be short
+
+xray says on stderr, in a line for each reason, when `dependencies`, `dependents` or `tests` may leave something out:
+
+- a folder, a file, a `package.json`, a `pnpm-workspace.yaml` or a `tsconfig.json` cannot be read in full. It is named, and the scan goes on
+- an import has a computed path
+- an import names no file, or one that the package's `exports` leave out
+- an import names a file that a build writes, and xray cannot find what it is made from
+- an import names no alias that xray knows, and no package that a `package.json` in the file's folder or above asks for
+- an import names a file outside the folder scanned
+- the folder scanned is part of a git repository, a workspace or a package that holds more
+- `include` leaves part of the folder out
+- there are files that may import others and that xray does not read: `.vue`, `.svelte`, `.mdx` and `.marko`, and any script that `extensions` leaves out. It says how many there are of each kind
+
+`--files-only` without a query gives only the first of these.
+
+xray cannot see, and does not warn about:
+
+- files that `exclude` leaves out, `.html` files, and scripts without an extension. What they import is not counted
+- a file run by its path, as in `spawn('node', ['src/cli.js'])` or a script in `package.json`, and a file that a tool's configuration names
+- imports in comments, such as JSDoc's `@type {import('./x').Name}` and `/// <reference path="./x.d.ts" />`
+- `require()` under another name, `declare module './x'`, and `importScripts('./x.js')` in a worker
+- a `new URL()` with a computed path that does not end as a script's does
+- files for one platform beside the file imported, such as `Button.web.tsx` and `Button.native.tsx` for `./Button`
+- a package's name in a file with no `package.json` in its folder or above, as in a Deno project, where nothing that xray reads says which packages there are
+- packages that only their versions join: no workspace, no link in `node_modules`, and no path in a `package.json`
+
+Two more get the warning that they name no file: an import through a folder mapping that ends in `/` in a package's `exports`, and one that TypeScript finds by `rootDirs`.
+
+And two get the warning that they name no package, until the package manager has linked them in `node_modules`: an import of a workspace package whose own folder is a link to another, and one of the root package of a workspace, which pnpm allows, by its name.
+
+### Tests
+
+`tests` lists the files that match `testPatterns` (see [Configuration](#configuration)) and either have the file's name or import it. By name, a pattern such as `tests/**/` stands for the `tests` folder of any folder that holds the file, so the test of `packages/shared/src/math/lerp.ts` may be in `packages/shared/tests/math/`, `packages/shared/src/math/tests/` or `tests/packages/shared/src/math/`. A folder there mirrors the folders of the source, without `src/`.
+
+`--tests-for` gives the tests of the file and of everything that depends on it, so it includes each test that reaches the file through others.
+
 ## TypeScript
 
-xray parses `.ts`, `.tsx`, `.mts` and `.cts` files, and declaration files (`.d.ts`, `.d.mts`, `.d.cts`), with `@babel/parser`. JavaScript and JSX are parsed with acorn, as before. The output has the same fields for both.
+xray parses `.ts`, `.tsx`, `.mts` and `.cts` files, and declaration files (`.d.ts`, `.d.mts`, `.d.cts`), with `@babel/parser`. JavaScript and JSX are parsed with acorn: `.cjs` files as CommonJS, and the others as modules. The output has the same fields for both.
 
 - **Syntax** — type annotations and generics, `satisfies`, `as` and `as const`, enums, namespaces, abstract classes, parameter properties, overloads, `accessor` fields, `declare`, decorators, `import defer`, and `import x = require()`. `.tsx` files may contain JSX. `.ts`, `.mts` and `.cts` files read `<T>value` as a type assertion.
 - **Decorators** — TypeScript has two decorator modes: experimental decorators, which include parameter decorators, and standard decorators. `@babel/parser` reads decorators in one of two modes too, legacy and standard, and xray tries both, without looking at tsconfig. It parses a file in legacy mode first. If that parse fails, it parses the file again in standard mode.
@@ -109,34 +211,26 @@ xray parses `.ts`, `.tsx`, `.mts` and `.cts` files, and declaration files (`.d.t
 - **Errors** — a file with a syntax error gets a warning and an empty entry, as a JavaScript file does. Babel's parser accepts a few forms that TypeScript's parser rejects, such as `export declare @logged class Job {}`, and indexes them. xray is not a type checker: a file that TypeScript rejects only when it type-checks, such as one with a type error or a `let` declared twice, may be indexed without a warning.
 - **Exports** — type-level exports are listed with the others: `export type`, `export interface`, `export enum`, `export declare …`, `export type { X }`, `export { type X }` and `export import X = …`. A named re-export such as `export type { X } from './x'` lists `X`, as `export { X } from './x'` does. `export type * from './x'` is a star re-export. A name exported by several overloads or merged declarations is listed once.
 - **Dependencies** — type-only imports count: `import type { X } from`, `import { type X } from`, `export type … from`, and `import x = require('./x')`.
-- **Resolution** — a relative specifier that names an existing file is kept as written. Otherwise xray looks for the TypeScript source, in TypeScript's order:
+- **Resolution** — [Which file a path names](#which-file-a-path-names) says how a path leads to a `.ts` file. JavaScript importers get the same lookup: in a repository that mixes the two, `./util` in a `.js` file is `util.ts`, and `util.js` as well when both are there.
 
-  | Specifier    | Looks for, in order                |
-  |--------------|------------------------------------|
-  | `./lerp`     | `lerp.ts`, `lerp.tsx`, `lerp.d.ts` |
-  | `./lerp.js`  | `lerp.ts`, `lerp.tsx`, `lerp.d.ts` |
-  | `./lerp.jsx` | `lerp.tsx`, `lerp.ts`, `lerp.d.ts` |
-  | `./lerp.mjs` | `lerp.mts`, `lerp.d.mts`           |
-  | `./lerp.cjs` | `lerp.cts`, `lerp.d.cts`           |
-
-  If none of them exists, the specifier is kept as written.
-
-  JavaScript importers get the same lookup. In a repository that mixes the two, `./util` in a `.js` or `.jsx` file resolves to a `util.ts`, `util.tsx` or `util.d.ts` beside it, even when `util.js` is there too. Before TypeScript support, `./util` was kept as written.
+  xray's tests check its resolver against TypeScript's own and Node's, over workspaces drawn at random. What either finds in the project, xray must find.
 
 Not covered:
 
-- A directory specifier such as `./utils` is not resolved to `./utils/index.ts`, just as it is not resolved to `./utils/index.js`.
-- Bare specifiers (`@scope/package`, including workspace packages) and tsconfig `paths` aliases are not resolved and are left out of `dependencies`, as they are for JavaScript. In a monorepo, `--dependents-of` therefore does not see importers in other packages.
-- `export = value` is not listed in `exports`.
+- `export = value` is not listed in `exports`. Nor is what a CommonJS file exports with `module.exports` or `exports.name`.
 - Some decorator forms that TypeScript accepts do not parse. **Decorators** above lists those found so far.
+
+## Astro
+
+xray reads `.astro` files with Astro's own compiler, `@astrojs/compiler-rs`: the code between the `---` lines, the expressions in the markup, and the scripts. The component is listed in `exports` as `default`, after the names that its code exports. The compiler is a program built for each kind of computer. Where npm has none, xray says so once and counts the `.astro` files it has not read, and all other files are read as usual.
 
 ## Options
 
 | Flag                        | Description                                          |
 |-----------------------------|------------------------------------------------------|
-| `[dir]`                     | Root directory to scan (default: `.`)                |
+| `[dir]`                     | Root directory to scan (default: `.`). Only files in it are read, so give the root of the project |
 | `-o, --output <file>`       | Write JSON to a file instead of stdout               |
-| `--file <path>`             | Show detail for a single source file                 |
+| `--file <path>`             | Show detail for a single source file. This path and those below start from `[dir]`, or are absolute |
 | `--dependents-of <path>`    | List files that import the given module               |
 | `--transitive`              | Expand `--dependents-of` to full transitive closure   |
 | `--tests-for <path>`        | List test files for target and its transitive dependents |
@@ -156,7 +250,9 @@ Not covered:
 | Code | Meaning                                |
 |------|----------------------------------------|
 | `0`  | Success                                |
-| `1`  | Error (unknown flags, conflicting queries, or bad directory) |
+| `1`  | Error (unknown flags, conflicting queries, a bad directory, or a query about a file that was not scanned) |
+
+A query about a file that nothing imports gives `{}` or `[]` and exits `0`. For a path that is not in the scan, xray prints nothing on stdout, says so on stderr and exits `1`.
 
 A reader that stops before the end of what xray writes to stdout or stderr, such as `xray … | head`, does not change the exit code: xray ends quietly with the code it would have had anyway, `0` after a successful scan. This does not hold for `-o` with a device such as `/dev/stdout`: if the reader behind it stops early, the write fails with `EPIPE`, and xray prints the error and exits `1`.
 
@@ -168,10 +264,10 @@ xray looks for `xray.config.js` in the scan directory. The config file should ex
 
 | Field          | Type       | Default                              | Description                      |
 |----------------|------------|--------------------------------------|----------------------------------|
-| `extensions`   | `string[]` | `['.js', '.jsx', '.ts', '.tsx', '.mts', '.cts']` | File extensions to scan |
-| `exclude`      | `string[]` | `[]`                                 | Directories to exclude           |
+| `extensions`   | `string[]` | `['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.astro']` | File extensions to scan |
+| `exclude`      | `string[]` | `[]`                                 | Directories to exclude, besides `node_modules` and `.git` |
 | `include`      | `string[]` | `[]`                                 | Directories to include (all if empty) |
-| `testPatterns` | `string[]` | `['tests/**/*.{test,spec}.*', ...]`  | Glob patterns for test file discovery |
+| `testPatterns` | `string[]` | `*.test.*` and `*.spec.*` in `tests/`, `test/` or beside the file, and any script in `__tests__/` or `spec/` | Glob patterns for test file discovery: `**/`, `*` and `{a,b}`. The lists in one may stand for 1000 patterns at most |
 
 Example:
 
@@ -185,6 +281,8 @@ export default {
 
 CLI flags override config values: `--include` replaces config `include`, `--exclude` merges with config `exclude`.
 
+A file that `include` or `exclude` leaves out is not read, so it is missing from the `dependents` of what it imports. Exclude what a build writes, and folders that hold other checkouts of the project, but not scripts or tests.
+
 **Note:** xray executes `xray.config.js` via dynamic `import()`. Only scan directories you trust.
 
 ## Examples
@@ -195,7 +293,7 @@ CLI flags override config values: `--include` replaces config `include`, `--excl
 xray backend/
 ```
 
-Scans all JavaScript/TypeScript files under `backend/` and prints the full index to stdout.
+Scans all JavaScript, TypeScript and Astro files under `backend/` and prints the full index to stdout.
 
 ### Write index to a file
 
@@ -250,6 +348,7 @@ xray is built for AI agent workflows in Gas Town. Agents use xray to:
 - **Orient quickly** -- scan an unfamiliar codebase and understand its module structure without reading every file.
 - **Scope changes** -- before modifying a module, check `--dependents-of` to understand what will be affected.
 - **Find tests** -- `--tests-for` returns all test files affected by a change, including tests for transitive dependents.
+- **Know what is missing** -- read stderr too. It says when a list may be short, and why.
 - **Trace dependencies** -- `--dependencies-of` shows the import chain, helping agents understand data flow and module boundaries.
 - **Estimate effort** -- the `lines` field gives a quick sense of module size before committing to read it.
 - **Minimize tokens** -- `--files-only` returns just file paths for quick orientation before targeted queries.

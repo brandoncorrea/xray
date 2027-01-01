@@ -71,13 +71,18 @@ describe('scan on TypeScript', () => {
     testResolution('legacy.cjs', 'legacy.cts')
     testResolution('legacy.cjs', 'legacy.d.cts')
 
-    it('keeps a .js specifier when the .js file exists beside a .ts file', () => {
+    testResolution('App.tsx', 'App.tsx')
+    testResolution('lerp.ts', 'lerp.tsx')
+    testResolution('Button.tsx', 'Button.d.ts')
+    testResolution('server.mts', 'server.mjs')
+
+    it('lists a .js file and the .ts file beside it, whichever is read', () => {
       const index = scanFixture({
         'src/main.js': "import { lerp } from './lerp.js'\n",
         'src/lerp.js': 'export const lerp = n => n\n',
         'src/lerp.ts': 'export const lerp = (n: number) => n\n'
       })
-      expect(index['src/main.js'].dependencies).toEqual(['src/lerp.js'])
+      expect(index['src/main.js'].dependencies).toEqual(['src/lerp.ts', 'src/lerp.js'])
     })
 
     function testPreference(specifier, candidates, target) {
@@ -92,7 +97,7 @@ describe('scan on TypeScript', () => {
     }
 
     // TypeScript's order: tryAddingExtensions in its module resolver
-    testPreference('shape', ['shape.ts', 'shape.tsx', 'shape.d.ts'], 'shape.ts')
+    testPreference('shape', ['shape.ts', 'shape.d.ts'], 'shape.ts')
     testPreference('shape', ['shape.tsx', 'shape.d.ts'], 'shape.tsx')
     testPreference('shape.js', ['shape.ts', 'shape.tsx', 'shape.d.ts'], 'shape.ts')
     testPreference('shape.js', ['shape.tsx', 'shape.d.ts'], 'shape.tsx')
@@ -101,13 +106,13 @@ describe('scan on TypeScript', () => {
     testPreference('shape.mjs', ['shape.mts', 'shape.d.mts'], 'shape.mts')
     testPreference('shape.cjs', ['shape.cts', 'shape.d.cts'], 'shape.cts')
 
-    it('resolves an extensionless import in a .jsx file to a sibling .d.ts', () => {
+    it('resolves an extensionless import to a .d.ts and the .js file it describes', () => {
       const index = scanFixture({
         'src/App.jsx': "import { slugify } from './util'\n",
         'src/util.js': 'export const slugify = text => text\n',
         'src/util.d.ts': 'export declare function slugify(text: string): string\n'
       })
-      expect(index['src/App.jsx'].dependencies).toEqual(['src/util.d.ts'])
+      expect(index['src/App.jsx'].dependencies).toEqual(['src/util.d.ts', 'src/util.js'])
     })
 
     it('resolves to a .ts file rather than a directory of the same name', () => {
@@ -117,15 +122,6 @@ describe('scan on TypeScript', () => {
         'src/format/currency.ts': 'export const currency = 1\n'
       })
       expect(index['src/main.ts'].dependencies).toEqual(['src/format.ts'])
-    })
-
-    it('leaves a directory specifier as written, for index.ts as for index.js', () => {
-      const index = scanFixture({
-        'src/main.ts': "import { a } from './alpha'\nimport { b } from './beta'\n",
-        'src/alpha/index.ts': 'export const a = 1\n',
-        'src/beta/index.js': 'export const b = 2\n'
-      })
-      expect(index['src/main.ts'].dependencies).toEqual(['src/alpha', 'src/beta'])
     })
   })
 

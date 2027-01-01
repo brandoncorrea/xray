@@ -1,8 +1,12 @@
-import { readFileSync } from 'node:fs'
 import { Parser } from 'acorn'
 import acornJsx from 'acorn-jsx'
+import { astroParser } from './astroParser.js'
+import { MissingCompilerError } from './astroCompiler.js'
 import output from './output.js'
 import { distinct } from './distinct.js'
+import { readText } from './fileSystem.js'
+import { importedModules } from './importedModules.js'
+import { shownPath } from './shownPath.js'
 import {
   declarationParser,
   tsxParser,
@@ -10,14 +14,14 @@ import {
 } from './typescriptParsers.js'
 
 export const jsxParser = Parser.extend(acornJsx())
-const PARSER_OPTIONS = { sourceType: 'module', ecmaVersion: 'latest' }
 
 // First match wins, so declaration files must come before .ts
 const PARSERS_BY_EXTENSION = [
   { extensions: ['.d.ts', '.d.mts', '.d.cts'], parser: declarationParser },
   { extensions: ['.ts', '.mts', '.cts'], parser: typescriptParser },
   { extensions: ['.tsx'], parser: tsxParser },
-  { extensions: ['.jsx'], parser: jsxParser }
+  { extensions: ['.jsx'], parser: jsxParser },
+  { extensions: ['.astro'], parser: astroParser }
 ]
 
 // The parts of a destructuring pattern that may bind names
@@ -29,19 +33,30 @@ const PATTERN_PARTS = {
   AssignmentPattern: ({ left }) => [left]
 }
 
-// A pattern the table lacks is a gap in xray, not an error in the file
-class UnsupportedPatternError extends Error {}
+const NOTHING_FOUND = {
+  exports: [],
+  reExports: [],
+  imports: [],
+  scriptUrls: [],
+  computedImports: [],
+  lines: 0
+}
 
-// That gap skips the file, so one file cannot stop a scan. Any other
-// failure to read a parsed tree is a bug in xray, and throws.
+// A failure to read a parsed tree is a gap or a bug in xray, not an error in
+// the file. It is told, and skips the file, so that no file ends a scan.
 export function analyzeFile(filePath) {
-  const { body, lines } = parseFileAst(filePath)
+  const { body, source, isUnread } = parseFileAst(filePath)
+  if (isUnread)
+    return { ...NOTHING_FOUND, isUnread }
   try {
-    return { ...exportsAndImports(body), lines }
+    return {
+      ...exportedNames(body),
+      ...importedModules(body, source),
+      lines: countLines(source)
+    }
   } catch (err) {
-    if (!(err instanceof UnsupportedPatternError)) throw err
-    output.error(`xray: warning: cannot index ${filePath}: ${err.message}\n`)
-    return { exports: [], reExports: [], imports: [], lines: 0 }
+    output.error(`xray: warning: cannot index ${shownPath(filePath)}: ${err.message}\n`)
+    return NOTHING_FOUND
   }
 }
 
@@ -53,22 +68,25 @@ export function selectParser(filePath) {
 
 function parseFileAst(filePath) {
   try {
-    const source = readFileSync(filePath, 'utf-8')
-    const body = selectParser(filePath).parse(source, PARSER_OPTIONS).body
-    return { body, lines: countLines(source) }
+    const source = readText(filePath)
+    const { body } = selectParser(filePath).parse(source, {
+      sourceType: filePath.endsWith('.cjs') ? 'commonjs' : 'module',
+      ecmaVersion: 'latest'
+    })
+    return { body, source }
   } catch (err) {
-    output.error(`xray: warning: failed to parse ${filePath}: ${err.message}\n`)
-    return { body: [], lines: 0 }
+    if (err instanceof MissingCompilerError)
+      return { isUnread: true }
+    output.error(`xray: warning: failed to parse ${shownPath(filePath)}: ${err.message}\n`)
+    return { body: [], source: '' }
   }
 }
 
-function exportsAndImports(body) {
+function exportedNames(body) {
   const exports = []
   const reExports = []
-  const imports = []
 
   for (const node of body) {
-    imports.push(...importedModules(node))
     if (node.type === 'ExportNamedDeclaration')
       collectNamedExports(exports, node)
     else if (node.type === 'ExportDefaultDeclaration')
@@ -77,30 +95,13 @@ function exportsAndImports(body) {
       reExports.push(node.source.value)
   }
 
-  return { exports: distinct(exports), reExports, imports }
+  return { exports: distinct(exports), reExports }
 }
 
 function countLines(source) {
   if (!source) return 0
   const lines = source.split('\n')
   return source.endsWith('\n') ? lines.length - 1 : lines.length
-}
-
-function importedModules(node) {
-  if (node.source)
-    return [node.source.value]
-  if (node.type === 'TSImportEqualsDeclaration')
-    return requiredModule(node)
-  if (node.declaration?.type === 'TSImportEqualsDeclaration')
-    return requiredModule(node.declaration)
-  return []
-}
-
-// import x = require('./x') names a module; import x = A.b does not
-function requiredModule({ moduleReference }) {
-  return moduleReference.type === 'TSExternalModuleReference'
-    ? [moduleReference.expression.value]
-    : []
 }
 
 function collectNamedExports(exports, node) {
@@ -125,7 +126,7 @@ function boundNames(pattern) {
     return [pattern.name]
   const parts = PATTERN_PARTS[pattern.type]
   if (!parts)
-    throw new UnsupportedPatternError(`unsupported binding pattern ${pattern.type}`)
+    throw new Error(`unsupported binding pattern ${pattern.type}`)
   return parts(pattern).flatMap(boundNames)
 }
 

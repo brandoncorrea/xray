@@ -6,16 +6,15 @@ function mockWrite(spyOn) {
 }
 
 describe('Output', () => {
-  let stdoutSpy, stderrSpy, oldOutput
+  let stdoutSpy, stderrSpy
 
   beforeEach(() => {
-    oldOutput = output.getImpl()
     stdoutSpy = mockWrite(process.stdout)
     stderrSpy = mockWrite(process.stderr)
   })
 
   afterEach(() => {
-    output.configure(oldOutput)
+    output.configure(createSilentOutput())
     stdoutSpy.mockRestore()
     stderrSpy.mockRestore()
   })

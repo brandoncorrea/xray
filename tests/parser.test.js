@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { analyzeFile, selectParser, jsxParser } from '../src/parser.js'
 import { tsxParser, typescriptParser } from '../src/typescriptParsers.js'
 import output from '../src/output.js'
+import { shownPath } from '../src/shownPath.js'
 
 function makeTempDir() {
   return mkdtempSync(join(tmpdir(), 'xray-exports-'))
@@ -46,10 +47,10 @@ function testParseWarning(name, content, filename, reason = '') {
     const spy = vi.spyOn(output, 'error')
     try {
       const analysis = analyzeFile(file)
-      expect(analysis).toEqual({ exports: [], reExports: [], imports: [], lines: 0 })
+      expect(analysis).toEqual({ exports: [], reExports: [], imports: [], scriptUrls: [], computedImports: [], lines: 0 })
       expect(spy).toHaveBeenCalledOnce()
       expect(spy.mock.calls[0][0])
-        .toContain(`xray: warning: failed to parse ${file}: ${reason}`)
+        .toContain(`xray: warning: failed to parse ${shownPath(file)}: ${reason}`)
     } finally {
       spy.mockRestore()
       rmdir(dir)
@@ -179,7 +180,7 @@ describe('analyzeFile exports', () => {
       expect(spy).toHaveBeenCalledOnce()
       const msg = spy.mock.calls[0][0]
       expect(msg).toContain('xray: warning:')
-      expect(msg).toContain(file)
+      expect(msg).toContain(shownPath(file))
     } finally {
       spy.mockRestore()
       rmdir(dir)
@@ -278,10 +279,10 @@ describe('analyzeFile destructured exports', () => {
     const spy = vi.spyOn(output, 'error')
     try {
       const analysis = analyzeFile(file)
-      expect(analysis).toEqual({ exports: [], reExports: [], imports: [], lines: 0 })
+      expect(analysis).toEqual({ exports: [], reExports: [], imports: [], scriptUrls: [], computedImports: [], lines: 0 })
       expect(spy).toHaveBeenCalledOnce()
       expect(spy.mock.calls[0][0]).toBe(
-        `xray: warning: cannot index ${file}: unsupported binding pattern VoidPattern\n`)
+        `xray: warning: cannot index ${shownPath(file)}: unsupported binding pattern VoidPattern\n`)
     } finally {
       parse.mockRestore()
       spy.mockRestore()
@@ -289,7 +290,7 @@ describe('analyzeFile destructured exports', () => {
     }
   })
 
-  it('lets any other failure to read the tree throw, as a bug in xray', () => {
+  it('skips a file whose tree it fails to read, and says why', () => {
     const dir = makeTempDir()
     const file = createFile(dir, 'export { x }\n', 'malformed.js')
     const parse = vi.spyOn(Parser, 'parse').mockReturnValue({
@@ -297,8 +298,10 @@ describe('analyzeFile destructured exports', () => {
     })
     const spy = vi.spyOn(output, 'error')
     try {
-      expect(() => analyzeFile(file)).toThrow(TypeError)
-      expect(spy).not.toHaveBeenCalled()
+      expect(analyzeFile(file)).toMatchObject({ exports: [], imports: [], lines: 0 })
+      expect(spy.mock.calls).toEqual([[
+        expect.stringContaining(`xray: warning: cannot index ${shownPath(file)}: `)
+      ]])
     } finally {
       parse.mockRestore()
       spy.mockRestore()
@@ -507,7 +510,7 @@ describe('analyzeFile exports from TypeScript', () => {
     const spy = vi.spyOn(output, 'error')
     try {
       const analysis = analyzeFile(file)
-      expect(analysis).toEqual({ exports: [], reExports: [], imports: [], lines: 10 })
+      expect(analysis).toEqual({ exports: [], reExports: [], imports: ['virtual:helpers'], scriptUrls: [], computedImports: [], lines: 10 })
       expect(spy).not.toHaveBeenCalled()
     } finally {
       spy.mockRestore()
@@ -648,7 +651,7 @@ describe('analyzeFile TypeScript syntax', () => {
     const spy = vi.spyOn(output, 'error')
     try {
       const analysis = analyzeFile(file)
-      expect(analysis).toEqual({ exports: ['total'], reExports: [], imports: [], lines: 3 })
+      expect(analysis).toEqual({ exports: ['total'], reExports: [], imports: [], scriptUrls: [], computedImports: [], lines: 3 })
       expect(spy).not.toHaveBeenCalled()
     } finally {
       spy.mockRestore()
@@ -805,6 +808,12 @@ describe('analyzeFile reports the syntax error, not a decorator, in either mode'
     ].join('\n'),
     'declared-then-semicolon.ts',
     'Missing semicolon. (4:18)')
+
+  testParseWarning(
+    'reports what decorators-legacy says when both stop at one place',
+    'declare const factory: any\n@(factory class B {}\n',
+    'open-parenthesis.ts',
+    'Unexpected token, expected "," (2:10)')
 
   // Standard decorators record an error for @(factory)(), which legacy
   // reads, so here both parses read the whole file and record an error

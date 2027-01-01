@@ -3,14 +3,23 @@ import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
 import { Writable } from 'node:stream'
 import { parseArgs } from './args.js'
+import { isFile } from './fileSystem.js'
 import { filterIndex } from './filter.js'
+import { findScannedFile } from './findScannedFile.js'
 import output from './output.js'
 import { loadConfig } from './config.js'
 import { scan } from './scan.js'
+import { withSlashes } from './scanPaths.js'
+import { shownPath } from './shownPath.js'
 
 const HELP = `xray - dependency analysis tool
 
 Usage: xray [dir] [options]
+
+Only the files in [dir] are read, so give the root of the project: files
+elsewhere that import them are not listed. A <path> starts from [dir] or is
+absolute, and one that was not scanned is an error. Warnings on stderr say
+when a list may be short, and why.
 
 Options:
   [dir]                     Root directory to scan (default: current directory)
@@ -121,7 +130,7 @@ export async function main(argv, { write = defaultWrite } = {}) {
   else if (args.version)
     write(getVersion() + '\n')
   else
-    return await doScan(args, write)
+    return doScan(args, write)
   return 0
 }
 
@@ -134,20 +143,37 @@ function getVersion() {
 async function doScan(args, write) {
   const directory = resolve(args.dir || '.')
   const config = await loadConfig(directory)
+  const [query] = queriesIn(args)
   const options = {
     exclude: args.exclude,
-    include: args.include
+    include: args.include,
+    filesOnly: args.filesOnly && !query
   }
   let index
   try {
     index = scan(directory, options, config)
   } catch (error) {
-    output.error(`Cannot scan directory: ${directory}\n`)
+    output.error(`Cannot scan directory: ${shownPath(directory)}\n`)
     output.error(`${error.message}\n`)
     return 1
   }
-  const result = filterIndex(args, index)
+  if (!query)
+    return writeOutput(index, args, write)
+  const file = findScannedFile(args[query], directory, index)
+  if (!file)
+    return reportUnknownFile(args[query], directory)
+  const result = filterIndex({ ...args, [query]: file }, index)
   return writeOutput(result, args, write)
+}
+
+// Returns the exit code
+function reportUnknownFile(path, directory) {
+  output.error(`No such file in the scan: ${path}\n`)
+  output.error(isFile(resolve(directory, withSlashes(path)))
+    ? 'The file is there, but the scan leaves it out: '
+      + 'see --include, --exclude and xray.config.js.\n'
+    : `Paths are read from ${shownPath(directory)}.\n`)
+  return 1
 }
 
 // Returns the exit code
@@ -191,14 +217,18 @@ function sortResult(result, args) {
 const QUERY_FLAGS = ['file', 'dependentsOf', 'dependenciesOf', 'testsFor']
 
 function findConflictingQueries(args) {
-  const active = QUERY_FLAGS.filter(f => args[f])
+  const active = queriesIn(args)
   if (active.length > 1)
     return active.map(normalizeFlag).join(', ')
 }
 
+function queriesIn(args) {
+  return QUERY_FLAGS.filter(flag => args[flag] !== undefined)
+}
+
 function normalizeFlag(flag) {
   const normal = flag
-    .replace(/([A-Z])/g, '-$1')
+    .replace(/([A-Z])/, '-$1')
     .toLowerCase()
   return '--' + normal
 }

@@ -1,19 +1,15 @@
+// What the index has for a query. The args hold one, with the path of the file
+// it asks about as the index has it.
 export function filterIndex(args, index) {
   if (args.testsFor)
-    return filterTestsFor(normalizePath(args.testsFor), index)
+    return filterTestsFor(args.testsFor, index)
   if (args.file)
-    return filterFile(normalizePath(args.file), index)
+    return filterFile(args.file, index)
   if (args.dependentsOf)
     return args.transitive
-      ? filterDependentsTransitive(normalizePath(args.dependentsOf), index)
-      : filterDependents(normalizePath(args.dependentsOf), index)
-  if (args.dependenciesOf)
-    return filterDependencies(normalizePath(args.dependenciesOf), index)
-  return index
-}
-
-function normalizePath(path) {
-  return path.replace(/^\.\//, '')
+      ? filterDependentsTransitive(args.dependentsOf, index)
+      : filterDependents(args.dependentsOf, index)
+  return filterDependencies(args.dependenciesOf, index)
 }
 
 function filterFile(file, index) {

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findTestFiles } from '../src/testFiles.js'
+import { createTestFinder, testFileMatcher } from '../src/testFiles.js'
 
 function setupTempProject(structure) {
   const root = mkdtempSync(join(tmpdir(), 'xray-test-'))
@@ -18,7 +18,7 @@ describe('findTestFiles', () => {
   let root
 
   function findRootFiles(sourceFile, testPatterns) {
-    return findTestFiles(sourceFile, root, testPatterns)
+    return createTestFinder(root, testPatterns)(sourceFile)
   }
 
   afterEach(() => {
@@ -239,6 +239,48 @@ describe('findTestFiles', () => {
     expect(result).toEqual([])
   })
 
+  it('fills in a folder between two **/', () => {
+    root = setupTempProject(['src/feed.js', 'src/checks/feed.js'])
+    expect(findRootFiles('src/feed.js', ['**/checks/**/*.js']))
+      .toEqual(['src/checks/feed.js'])
+  })
+
+  it('takes braces in the folders of a pattern for a list', () => {
+    root = setupTempProject([
+      'src/feed.js', 'checks/feed.js', 'trials/feed.js', 'src/quick/feed.js'
+    ])
+    expect(findRootFiles('src/feed.js', ['{checks,trials}/**/*.js', '**/{quick,slow}/*.js']))
+      .toEqual(['checks/feed.js', 'src/quick/feed.js', 'trials/feed.js'])
+  })
+
+  it('takes a list in a list, and one name in braces for that name', () => {
+    root = setupTempProject([
+      'src/feed.js', 'src/feed.test.js', 'src/feed.spec.js', 'src/feed.check.js'
+    ])
+    expect(findRootFiles('src/feed.js', ['{src}/*.{test,{spec,check}}.{js}']))
+      .toEqual(['src/feed.check.js', 'src/feed.spec.js', 'src/feed.test.js'])
+  })
+
+  it('counts what the lists of a pattern stand for, however long they are', () => {
+    root = setupTempProject(['src/feed.js', 'package-29/tests/feed.test.js'])
+    const names = Array.from({ length: 30 }, (_, index) => `package-${index}`)
+    const patterns = [`{${names}}/{test,tests}/**/*{.,-}{test,spec}.{js,ts}`]
+    expect(() => testFileMatcher(patterns)).not.toThrow()
+    expect(findRootFiles('src/feed.js', patterns))
+      .toEqual(['package-29/tests/feed.test.js'])
+  })
+
+  it('refuses a pattern that stands for more than 1000', () => {
+    const numbers = Array.from({ length: 1000 }, (_, index) => index)
+    const thousand = `tests/**/*{${numbers}}.js`
+    const more = `tests/**/*{${numbers},1000}.js`
+    for (const make of [it => createTestFinder('.', it), testFileMatcher]) {
+      expect(() => make([thousand])).not.toThrow()
+      expect(() => make([more])).toThrow(`The test pattern ${more} stands for `
+        + 'more than 1000 patterns. Write fewer lists in braces.')
+    }
+  })
+
   it('handles pattern without **/ (literal path with wildcard name)', () => {
     root = setupTempProject([
       'src/handlers/feed.js',
@@ -248,4 +290,119 @@ describe('findTestFiles', () => {
     const result = findRootFiles('src/handlers/feed.js', patterns)
     expect(result).toEqual(['tests/feed.test.js'])
   })
+
+  function testFinds(name, sourceFile, testFiles, others = []) {
+    it(name, () => {
+      root = setupTempProject([sourceFile, ...testFiles, ...others])
+      expect(findRootFiles(sourceFile)).toEqual(testFiles)
+    })
+  }
+
+  describe('beside the src folder', () => {
+    testFinds('finds tests in the tests folder of a package',
+      'packages/garden/src/tools/spade.ts',
+      ['packages/garden/tests/tools/spade.test.ts'])
+    testFinds('finds tests in the test folder of a package',
+      'packages/garden/src/spade.ts', ['packages/garden/test/spade.spec.ts'])
+    testFinds('finds tests in the test folder of the project',
+      'src/tools/spade.js', ['test/tools/spade.test.js'])
+    testFinds('finds tests in the spec folder of a package',
+      'packages/garden/src/spade.js', ['packages/garden/spec/spade.js'])
+    testFinds('finds tests of a package without a src folder',
+      'packages/garden/tools/spade.ts',
+      ['packages/garden/test/tools/spade.test.ts'])
+    testFinds('finds tests in a folder beside the file',
+      'src/tools/spade.ts', ['src/tools/tests/spade.test.ts'])
+    testFinds('finds tests in any folder that holds the file, and in the root',
+      'packages/garden/src/spade.ts',
+      [
+        'packages/garden/tests/spade.test.ts',
+        'packages/tests/garden/src/spade.test.ts',
+        'tests/packages/garden/src/spade.test.ts'
+      ])
+    testFinds('finds no tests of another package, or of another file',
+      'packages/garden/src/spade.ts', [],
+      ['packages/shed/tests/spade.test.ts', 'packages/garden/tests/fork.test.ts'])
+  })
+
+  testFinds('finds the tests of a file in the root', 'spade.js',
+    ['__tests__/spade.js', 'spade.test.js', 'tests/spade.test.js'])
+  testFinds('takes a test in the root for none of a file in src',
+    'src/spade.js', [], ['spade.test.js'])
+  testFinds('takes no folder for a test', 'src/spade.js', [],
+    ['tests/spade.test.js/notes.txt'])
+
+  testFinds('finds .mjs and .cjs tests by every default convention',
+    'src/spade.mjs', [
+      'spec/spade.mjs',
+      'src/__tests__/spade.cjs',
+      'src/spade.test.mjs',
+      'test/spade.test.cjs',
+      'tests/spade.spec.mjs'
+    ])
+})
+
+describe('testFileMatcher', () => {
+  function testMatches(name, expected, files, patterns) {
+    it(name, () => {
+      const isTestFile = testFileMatcher(patterns)
+      expect(files.filter(isTestFile)).toEqual(expected ? files : [])
+    })
+  }
+
+  testMatches('knows a test by each default convention', true, [
+    'tests/spade.test.js',
+    'test/deep/er/spade.spec.cjs',
+    'src/spade.test.mts',
+    'spade.spec.mjs',
+    '.shed/spade.test.js',
+    'src/__tests__/spade.ts',
+    'spec/tools/spade.js',
+    'packages/garden/spec/spade.js'
+  ])
+  testMatches('knows other files for none', false, [
+    'src/spade.js',
+    'tests/helpers/spade.js',
+    'src/spade.test.md',
+    'src/latest.js',
+    'src/spadeXtest.js',
+    'src/my__tests__/spade.js',
+    'inspec/spade.js',
+    'src/spec/spade.js',
+    'packages/garden/src/spec/spade.js'
+  ])
+  testMatches('goes by the patterns it is given', true,
+    ['checks/spade_check.js', 'packages/garden/checks/deep/a_check.js', 'one/a.js'],
+    ['checks/**/*_check.js', 'one/*.js'])
+  testMatches('takes what a regular expression reads otherwise as it is', true,
+    ['checks/a(1)+[b].$c^.js', 'checks/a|b.js'],
+    ['checks/*(1)+[b].$c^.js', 'checks/a|*.js'])
+  testMatches('fills in every * and every list in braces', true,
+    ['checks/a-b.slow.js', 'checks/a-b.fast.ts'],
+    ['checks/**/*-*.{slow,fast}.{js,ts}'])
+  testMatches('takes a character of two code units for one', true,
+    ['checks/🌱-a.js'], ['checks/🌱-*.js'])
+  testMatches('needs what stands between two *', false,
+    ['checks/ab.slow.js'], ['checks/**/*-*.slow.js'])
+  testMatches('takes a pattern that starts with **/ for tests in any folder', true,
+    ['src/checks/deep/a.js'], ['**/checks/**/*.js'])
+  testMatches('takes braces without a list as they are', true,
+    ['checks/{}.js'], ['checks/{}.js'])
+  testMatches('takes no ? or . in a pattern for another character', false,
+    ['checks/ab.js', 'checks/a.jsx', 'checks/axjs'], ['checks/ab?.js', 'checks/a.js'])
+  testMatches('takes a last ** for a *, since a file has only one name', true,
+    ['checks/a.js'], ['checks/**'])
+  testMatches('finds nothing further down by it', false,
+    ['checks/deep/a.js'], ['checks/**'])
+  testMatches('takes ** in a name for a *', true,
+    ['checks-1/a.js'], ['checks**/a.js'])
+  testMatches('needs all that stands before **/ as a name', false,
+    ['checks-1/deep/a.js', 'checksa.js'], ['checks**/a.js'])
+  // Trying each folder for the first of the pattern, and from there each for
+  // the last, ends too, but takes longer than a test may
+  testMatches('knows a file that is in very many folders', false,
+    [`${'tests/'.repeat(6000)}spade.js`])
+  testMatches('goes by no other pattern then', false,
+    ['src/spade.test.js', 'one/two/a.js', 'packages/one/a.js'],
+    ['checks/**/*_check.js', 'one/*.js'])
 })

@@ -2,6 +2,54 @@
 
 All notable changes to xray are documented in this file.
 
+## 0.3.0 — 2026-12-30
+
+### Breaking changes
+
+- **A query about a file that was not scanned fails** — `--file`, `--dependents-of`, `--dependencies-of` and `--tests-for` print `No such file in the scan: <path>` on stderr and exit 1, with nothing on stdout. Before, they gave `{}` or `[]` and exited 0, as for a file that nothing imports. An empty path is such a path too, where it used to give the whole index
+
+### Changes to the output
+
+The fields and their types are the same. These lists hold more, or other paths, than before:
+
+- **More files** — `.mjs`, `.cjs` and `.astro` files are listed by default. Files in a `.git` folder are no longer listed
+- **`dependencies` and `dependents`** — they include the imports under Features below
+- **A folder's index** — `./utils` is listed as `utils/index.ts` or whichever index the folder has, and `./util` as `util.js` when there is no TypeScript source, where they were kept as written and had no `dependents`
+- **Every file a path may name** — TypeScript, Node and bundlers can each find another file for one path, and all of them are listed. With `x.ts` and `x.js` side by side, an importer of `./x` or `./x.js` is a dependent of both, where it was of one. The same goes for `x.d.ts` and `x.js`, for `x.ts` and `x.tsx`, and for the index files of a folder. The README says who finds what
+- **`tests`** — besides the tests that have a file's name, it lists the tests that import the file, whatever they are called. `--tests-for` includes them
+- **Paths through links** — an import through a link in the project is listed as the file it leads to
+- **Order** — `dependents` is in alphabetical order on every system. `dependencies` is in the order of the source, with `new URL()` last
+
+### Features
+
+- **Imports by package name** — an import of a workspace package, such as `@scope/shared/rules`, is followed to its file, in `dependencies` and `dependents`. xray reads `workspaces` in `package.json`, `packages` in `pnpm-workspace.yaml` and `lerna.json`, with the patterns that Node's glob knows, dependencies on a folder such as `file:../shared`, those that rename a package such as `workspace:@scope/shared@*`, and links in `node_modules`. It follows the package's `exports`: `.`, subpaths, patterns, `null`, and every condition, wherever `default` stands among them; without `exports`, its main files and paths; and its `typesVersions`. A built file also stands for its source, by the `outDir` of the package's tsconfig, or in `src/` for `dist` and other folders that builds write. No install or build is needed
+- **Aliases** — `paths` and `baseUrl` of the nearest `tsconfig.json` or `jsconfig.json` are followed, with what it extends, and so are the `#` names of `imports` in `package.json`
+- **`.astro` files** — read by default, with Astro's own compiler: the code between the `---` lines, the expressions in the markup, and the scripts
+- **Windows** — every path may be given with `\` or `/`, from the folder scanned or with a drive letter, and is printed with `/`, in warnings as well. Files, `package.json` and `pnpm-workspace.yaml` may start with a byte order mark
+- **`.mjs` and `.cjs` files** — read by default, `.cjs` files as CommonJS
+- **`import()`, `require()` and types by `import()`** — a fixed string in them counts as an import, and so does one in `module.require()`, `createRequire(…)()`, `require.resolve()`, `import.meta.resolve()`, the module mocks of Vitest, Jest and Node, and `new URL('./x.js', import.meta.url)`
+- **Tests of a package** — `tests/`, `test/` and `spec/` are looked for in every folder that holds the file, so `packages/shared/tests/lerp.test.ts` is found for `packages/shared/src/lerp.ts`. `test/` is new among the default patterns. Custom `testPatterns` that start with a folder work the same way
+- **Warnings when a list may be short** — xray says on stderr when an import has a computed path, names no file, names no package or alias that it knows, names a built file whose source it cannot find, or names a file outside the folder scanned; when the folder scanned is part of a larger project or `include` leaves part of it out; and when there are files that may import others and that it does not read, such as `.vue` files. The README lists what xray cannot see
+- **Any path to a file** — a query takes an absolute path, a path through a link, and one with `..` in it, as the same file
+
+### Fixes
+
+- **One odd file no longer ends the scan** — a folder that cannot be read, a chain of thousands of members in generated code, or a file that xray fails to index is named in a warning, and the rest is read
+- **Braces in the name of a file or folder** — each `{a,b}` in one doubled the time that its tests were looked for, so a file with 20 of them kept xray busy without end. Such a name now takes no longer than any other, and the tests of `{a,b}.js` are found. So are those of a name with `$&` in it
+- **Files called `constructor.js`, `toString.js` or `__proto__.js`** — importing one of them, as `./constructor`, no longer ends the scan with a `TypeError`, and its `dependents` are listed
+- **Imports with `\` that lead outside the folder scanned** — `./..\..\shared\env.js` is left out of `dependencies` and named in a warning, as with `/`, where it was listed as `src/../../shared/env.js`
+- **Test patterns with very many lists** — a pattern in `testPatterns` whose lists in braces stand for more than 1000 patterns, such as ten times `{a,b}`, is refused with a message, where it could keep xray busy without end
+- **Lists in lists in `testPatterns`** — `*.{test,{spec,check}}.js` finds each of the three names, where the inner list left broken ones
+- **Tests of a file in the root** — they are listed as `main.test.js`, not `./main.test.js`
+- **Test patterns with a folder between two `**/`** — a test found by `**/checks/**/*.js` is listed as `src/checks/rules.js`, not `src/checks//rules.js`
+- **`include` and `exclude` as typed** — `./src`, `src/` and an absolute path mean `src`, where they matched nothing
+
+### Dependencies
+
+- **get-tsconfig** — reads `tsconfig.json` files and matches their aliases as TypeScript does. It brings one package, `resolve-pkg-maps`
+- **yaml** — reads `pnpm-workspace.yaml`. It brings no others
+- **@astrojs/compiler-rs** — reads `.astro` files, and is what Astro itself uses. It is by far the largest, about 7 MB, since it includes a program for the computer it is installed on. It is loaded only for `.astro` files
+
 ## 0.2.0 — 2026-12-06
 
 ### Breaking changes

@@ -2,6 +2,33 @@
 
 All notable changes to xray are documented in this file.
 
+## Unreleased
+
+### Breaking changes
+
+- **Bun 1.5 or later, and no longer Node.js** — xray runs on Bun only. Started by Node, or by an older Bun, it says so on stderr and exits 1, with nothing on stdout. Install it with `bun add`, and start it as `xray`, or as `bun xray` in a project that has it. What xray finds stays the same: files that Node would find for an import are still listed
+- **No `.env` files** — Bun would load those of the folder it is started in, and xray tells it not to, so `xray.config.js` has the environment it had on Node
+- **`xray.config.js` runs on Bun too** — it may be written for either. An exit code that it sets with `process.exitCode` is now the one xray exits with, unless xray itself fails. An error that it throws after it has loaded, as from a timer, still gives exit code 1, and no longer cuts the output short
+- **Output that cannot be written is an error** — when stdout takes no more, as on a full disk, xray says so on stderr and exits 1, where it exited 0 without a word. A reader that stops early, such as `head`, still ends xray quietly
+
+### Changes to the output
+
+- **Order on Windows** — when two packages of a workspace have one name, their files are listed in the order they have on Linux and macOS. Everywhere else the order stays as it was: Node read each folder by name, Bun does not, and so xray now does it itself
+- **Messages** — what a warning quotes of an error in a `package.json` or `lerna.json` is in Bun's words
+
+### Features
+
+- **A compiled command** — `bun run build`, in a clone of xray, writes `dist/xray`: one file for the kind of computer it is built on, which needs neither Bun nor `node_modules`
+
+### Fixes
+
+- **Complete output through pipes, on Bun** — Bun drops what it has not yet written when a program exits, so xray waits for it in Bun's own way, however slow the reader, with and without `-o`
+
+### Development
+
+- The lockfile is `bun.lock`, in place of `package-lock.json`, and the scripts run on Bun
+- `bun run test:integration` runs the command's tests on the compiled command, and installs xray in a project
+
 ## 0.3.0 — 2026-12-30
 
 ### Breaking changes

@@ -30,7 +30,7 @@ describe("Output", () => {
 
     it("log writes to stdout", () => {
       output.log("hello")
-      expect(stdoutSpy).toHaveBeenCalledWith("hello")
+      expect(stdoutSpy.mock.calls[0][0]).toBe("hello")
     })
 
     it("error writes to stderr", () => {

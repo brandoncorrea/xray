@@ -1,4 +1,3 @@
-import { createRequire } from "node:module"
 import { join } from "node:path"
 
 import { distinct } from "./distinct.js"
@@ -6,8 +5,6 @@ import { readText } from "./fileSystem.js"
 import { isString } from "./isString.js"
 import output from "./output.js"
 import { shownPath } from "./shownPath.js"
-
-const require = createRequire(import.meta.url)
 
 const DEPENDENCY_FIELDS = [
   "dependencies",

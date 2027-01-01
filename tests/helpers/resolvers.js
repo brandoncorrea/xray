@@ -6,6 +6,7 @@ import { json } from "node:stream/consumers"
 import ts from "typescript"
 
 import { remembering } from "../../src/remembering.js"
+import { NODE } from "./node.js"
 
 // The conditions that choose among the targets of exports and imports
 const NODE_CONDITIONS = [[], ["browser"], ["development", "custom"]]
@@ -52,7 +53,7 @@ export async function askNode(questions) {
 
 async function askNodeUnder(conditions, questions) {
   const child = spawn(
-    process.execPath,
+    NODE,
     [
       "--experimental-import-meta-resolve",
       "--no-warnings",

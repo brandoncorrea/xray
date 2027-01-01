@@ -44,7 +44,7 @@ If any code path runs a scanned file — `import()`, `require`, `eval`, `new Fun
 | `get-tsconfig` | Read `tsconfig.json` files and match their aliases. Its version is exact, since `tsconfigCache.js` relies on how it uses its cache |
 | `yaml` | Read `pnpm-workspace.yaml` |
 
-- [ ] Run `npm audit` before each release
+- [ ] Run `bun audit` before each release
 - [ ] No unused dependencies in `package.json`
 - [ ] `vitest`, `@vitest/coverage-v8`, `typescript` and `@bwawan/mutagen` stay in `devDependencies`, so users don't install them
 

@@ -1,4 +1,4 @@
-# Clean Code Standards — JavaScript (Node)
+# Clean Code Standards — JavaScript (Bun)
 
 Clean code is a UX problem. Our users are other developers, coding agents, and our
 future selves — we're creating a user experience for people who read our code.
@@ -183,9 +183,8 @@ return { name, email, role }
 **No semicolons, no trailing commas, double quotes.** Leave the semicolon off the end of
 a statement, and the comma off the last item of a list or object. Quote strings with `"`.
 
-`npm run lint:fix` lays the code out, sorts its imports and mends what the linter can.
-`npm run check` fails on what is left. Both need Bun 1.5. The settings are in
-`bunfig.toml`.
+`bun run lint:fix` lays the code out, sorts its imports and mends what the linter can.
+`bun run check` fails on what is left. The settings are in `bunfig.toml`.
 
 ```javascript
 // Noisy
@@ -430,11 +429,12 @@ Duplicate code costs twice: it rots, and every agent that reads it pays for it i
 context. Before writing a function, look for one that already does the job:
 
 ```bash
-node src/cli.js src --compact      # exports, dependencies and dependents per file
+bun src/cli.js src --compact       # exports, dependencies and dependents per file
 rg "distinct" src                  # who already does this?
 ```
 
-That runs the xray you are working on, not an installed release. It needs `npm ci` first.
+That runs the xray you are working on, not an installed release. It needs
+`bun install --frozen-lockfile` first.
 
 If something close exists, use it or extend it. If you add a shared function, put it
 where the next agent will look for it: in a file named for what it does.

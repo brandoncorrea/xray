@@ -1,6 +1,6 @@
-import { readdirSync } from "node:fs"
 import { extname, join } from "node:path"
 
+import { entriesIn } from "./fileSystem.js"
 import output from "./output.js"
 import { shownPath } from "./shownPath.js"
 
@@ -39,7 +39,7 @@ export function discoverFiles(baseDir, { extensions, exclude, include }) {
 
 function walk(baseDir, folder, excludeRegExp) {
   const files = []
-  for (const entry of entriesIn(baseDir, folder)) {
+  for (const entry of entriesOrWarning(baseDir, folder)) {
     const path = folder + entry.name
     if (entry.isDirectory()) {
       if (isWalked(entry.name, `${path}/`, excludeRegExp)) {
@@ -56,10 +56,10 @@ function walk(baseDir, folder, excludeRegExp) {
 
 // Without the folder to scan there is nothing to give. Any other that cannot
 // be read is told, and passed over.
-function entriesIn(baseDir, folder) {
+function entriesOrWarning(baseDir, folder) {
   const path = join(baseDir, folder)
   try {
-    return readdirSync(path, { withFileTypes: true })
+    return entriesIn(path)
   } catch (error) {
     if (!folder) throw error
     output.error(

@@ -6,11 +6,39 @@ Designed to help AI agents orient themselves in a codebase without reading every
 
 ## Installation
 
+xray runs on [Bun](https://bun.com) 1.5 or later, on Linux, macOS or Windows, and no longer on Node.js.
+
+For one project, add it as a development dependency, from the registry or by a commit of this repository, and start it there as `bun xray`:
+
 ```bash
-npm install -g @bwawan/xray
+bun add --dev @bwawan/xray
+bun add --dev github:brandoncorrea/xray#<commit>
 ```
 
-Requires Node.js 26 or later, on Linux, macOS or Windows. This is new in 0.2.0, and a breaking change: 0.1.0 declared no Node.js version.
+For yourself, in every folder, install it with `bun add --global @bwawan/xray`, or [build it](#the-compiled-command).
+
+### The compiled command
+
+xray can be built into one file that needs neither Bun nor `node_modules` to run:
+
+```bash
+git clone https://github.com/brandoncorrea/xray.git
+cd xray
+bun install --frozen-lockfile
+bun run build
+```
+
+This writes `dist/xray`, or `dist/xray.exe` on Windows, for the kind of computer it is built on. Put it in a folder on your `PATH`. It gives the same output as the source and starts a little sooner. Bun itself is in it, so it takes about 150 MB.
+
+To read `.astro` files, it unpacks Astro's compiler, 7 MB, into the temporary folder, once for all runs.
+
+### What it reads from the folder it starts in
+
+`xray` starts Bun with `--no-env-file`, so what a project has in its `.env` files does not reach xray, its config or what they print. The compiled command does not read them either. If you start the source by its path, give Bun the flag yourself: `bun --no-env-file src/cli.js`.
+
+Bun also reads the `bunfig.toml` of the folder that the source is started in, and runs what its top-level `preload` names before xray. The compiled command does not.
+
+On Linux and macOS, `xray` is started by `env -S`, which the `env` of BusyBox, as in Alpine Linux, does not have. Install the one of GNU coreutils there, or build the compiled command.
 
 ## Usage
 
@@ -222,7 +250,7 @@ Not covered:
 
 ## Astro
 
-xray reads `.astro` files with Astro's own compiler, `@astrojs/compiler-rs`: the code between the `---` lines, the expressions in the markup, and the scripts. The component is listed in `exports` as `default`, after the names that its code exports. The compiler is a program built for each kind of computer. Where npm has none, xray says so once and counts the `.astro` files it has not read, and all other files are read as usual.
+xray reads `.astro` files with Astro's own compiler, `@astrojs/compiler-rs`: the code between the `---` lines, the expressions in the markup, and the scripts. The component is listed in `exports` as `default`, after the names that its code exports. The compiler is a program built for each kind of computer. Where there is none, xray says so once and counts the `.astro` files it has not read, and all other files are read as usual.
 
 ## Options
 
@@ -250,13 +278,20 @@ xray reads `.astro` files with Astro's own compiler, `@astrojs/compiler-rs`: the
 | Code | Meaning                                |
 |------|----------------------------------------|
 | `0`  | Success                                |
-| `1`  | Error (unknown flags, conflicting queries, a bad directory, or a query about a file that was not scanned) |
+| `1`  | Error (unknown flags, conflicting queries, a bad directory, a query about a file that was not scanned, output that cannot be written, or an error in `xray.config.js`) |
 
 A query about a file that nothing imports gives `{}` or `[]` and exits `0`. For a path that is not in the scan, xray prints nothing on stdout, says so on stderr and exits `1`.
 
 A reader that stops before the end of what xray writes to stdout or stderr, such as `xray … | head`, does not change the exit code: xray ends quietly with the code it would have had anyway, `0` after a successful scan. This does not hold for `-o` with a device such as `/dev/stdout`: if the reader behind it stops early, the write fails with `EPIPE`, and xray prints the error and exits `1`.
 
-Whenever anything, xray or `xray.config.js`, has fetched `process.stdout` or `process.stderr`, even without writing to it, xray waits until what was written there has been taken, and at least one tick however fast the reader. It is still running while it waits: a signal ends it as it would any process, and work left pending by `xray.config.js`, such as a timer, a `process.nextTick` callback, a promise or a stream of its own, may finish, so one that throws, rejects, fails or exits changes the exit code.
+When the output cannot be written for another reason, as on a full disk, xray says so on stderr and exits `1`.
+
+xray ends once all that it and `xray.config.js` have written to stdout and stderr by then has been taken, however slow the reader, and does not wait for what the config leaves running, such as a timer or a server. That may go on while xray waits for the reader, though on Windows nothing does until somebody reads:
+
+- An error that it throws, or a promise that it lets fail, is printed on stderr, and xray exits `1` with its output whole.
+- An exit code that it sets with `process.exitCode` is the one xray exits with, unless xray itself fails.
+- What it writes comes after the output, and its end may be lost. Only what it prints with `console.log` may land in the middle.
+- A `process.exit()` ends xray at once, and the rest of the output is lost. So does a signal.
 
 ## Configuration
 
@@ -372,45 +407,53 @@ This replaces ad-hoc `grep` and `find` commands with structured, reliable module
 
 ### Setup
 
-    # Install Node
-    brew install node
+Install [Bun](https://bun.com) 1.5 or later, and then the packages:
 
-    # Install Dependencies
-    npm install
+    bun install --frozen-lockfile
 
 ### Useful Commands
 
+    # Run xray as it is here
+    bun --no-env-file src/cli.js
+
     # Run tests once
-    npm run test
+    bun run test
+
+    # Run the command's tests on the compiled command, and install xray in a project
+    bun run test:integration
 
     # Run tests (auto)
-    npm run test:watch
+    bun run test:watch
 
     # Run test coverage
-    npm run test:coverage
+    bun run test:coverage
 
     # Run mutation tests
-    npm run mutate
+    bun run mutate
 
     # Dry Run mutation tests
-    npm run mutate:dry
+    bun run mutate:dry
 
-    # Check the code style (needs Bun 1.5)
-    npm run check
+    # Check the code style
+    bun run check
 
-    # Fix the code style (needs Bun 1.5)
-    npm run lint:fix
+    # Fix the code style
+    bun run lint:fix
 
+    # Build the compiled command, dist/xray
+    bun run build
+
+`bun test`, without `run`, starts Bun's own test runner, which these tests are not for.
 
 ### Release
 
-1. Run tests: `npm test`
-2. Run mutation tests: `npm run mutate`
+1. Run tests: `bun run test` and `bun run test:integration`
+2. Run mutation tests: `bun run mutate`
 3. Update version in `package.json`
 4. Update `CHANGELOG.md`
 5. Tag: `git tag vx.x.x`
 6. Push: `git push && git push --tags`
-7. Publish: `npm publish --access public`
+7. Publish: `bun publish --access public`
 
 ## License
 

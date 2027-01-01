@@ -1,16 +1,13 @@
-import { createRequire } from "node:module"
-
+import { requireAstroPackage } from "./astroPackage.js"
 import output from "./output.js"
 import { remembering } from "./remembering.js"
-
-const require = createRequire(import.meta.url)
 
 // There is no compiler for this kind of computer, or it is not installed
 export class MissingCompilerError extends Error {}
 
-const load = remembering(name => {
+const load = remembering(() => {
   try {
-    return require(name)
+    return requireAstroPackage()
   } catch ({ message }) {
     const [reason] = message.split("\n")
     output.error(
@@ -24,7 +21,7 @@ const load = remembering(name => {
 // loaded for the first .astro file, so that all else works where there is
 // none, which is said once.
 export function loadAstroCompiler() {
-  const compiler = load("@astrojs/compiler-rs")
+  const compiler = load()
   if (!compiler) throw new MissingCompilerError()
   return compiler
 }

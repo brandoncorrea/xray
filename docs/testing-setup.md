@@ -10,7 +10,7 @@ printed spies on `output` or passes its own `write` to `main`.
 
 ## File Organization
 
-`src/` is flat, and so is `tests/`. A test file is named for the module it tests. Among others:
+`src/` is flat, and so is `tests/` but for its `integration/` folder. A test file is named for the module it tests. Among others:
 
 ```
 src/
@@ -29,6 +29,7 @@ tests/
   cli-core.test.js              ← flags, queries, errors and exit codes, through main and run
   cli-core-sort.test.js         ← the order of the output
   cli-pipe.test.js              ← the real command, on real pipes
+  cli-projects.test.js          ← the real command, in the folder of a project
   filter.test.js
   parser.test.js
   resolvers.test.js             ← what Node and TypeScript find, against what xray finds
@@ -41,6 +42,10 @@ tests/
   helpers/
     fixtures.js                 ← setupFixture
     scanning.js                 ← scanProject: a fixture, its index and its warnings
+    command.js                  ← startXray: the source, or the compiled command
+  integration/
+    compiled-command.test.js    ← what only the compiled command does
+    installed-command.test.js   ← xray, installed in a project and started by its name
 ```
 
 Not every source file needs a test file — see "Implicit Coverage Is Real Coverage" in `/docs/testing-standards.md`.
@@ -65,7 +70,8 @@ Use `describe` for the unit under test and `it` with a plain string describing t
 ## Fixtures
 
 `setupFixture` writes a project to a new temp directory and returns its path. The test
-removes it, and `tests/globalSetup.js` removes what a hung or stopped run leaves:
+removes it, and `tests/globalSetup.js` removes what a hung or stopped run leaves, and a day
+later what a killed one does:
 
 ```javascript
 import { rmSync } from "node:fs"
@@ -112,20 +118,35 @@ describe("scan", () => {
 ## Tests That Start a Process
 
 `cli-pipe.test.js` runs the real command, because only a real pipe shows whether the output
-arrives whole and what the exit code is. A new test belongs there only if it needs a real
-process. `resolvers.test.js` starts Node too, to ask what it finds for an import. Give
-each one a limit, as `HANG_LIMIT_MS` does, so that a hang fails the test and leaves
-nothing running.
+arrives whole and what the exit code is. `cli-projects.test.js` does so for what depends on
+the folder it starts in, and for the packages that it loads at run time. A new test belongs
+there only if it needs a real process. `resolvers.test.js` starts Node too, where there is
+one, to ask what it finds for an import. Give each one a limit, as `HANG_LIMIT_MS` does, so
+that a hang fails the test and leaves nothing running.
+
+The tests run by `bun --bun vitest`, so that they and xray are on Bun. That puts a `node`
+which is Bun first on the `PATH`; `tests/helpers/node.js` has the real one, and the
+environment without the other.
+
+## Integration Tests
+
+`bun run test:integration` builds the compiled command in a temporary folder, and runs both
+tests of the command on it. So a test that starts the command does it with `startXray` or
+`COMMAND`, never by the path of `src/cli.js`. It also installs xray in a project, with what
+Bun has in its cache or else from the registry.
 
 ## Running Tests
 
 ```bash
-npm ci                          # Install the packages, once per checkout
-npm test                        # Run every test once
-npm test -- tests/scan.test.js  # Run a single file
-npm test -- --changed           # Only tests affected by uncommitted changes
-npm run test:watch              # Watch mode
-npm run test:coverage           # Coverage
-npm run mutate                  # Mutation tests, with mutagen
-npm run check                   # Lint and layout, with Bun 1.5
+bun install --frozen-lockfile         # Install the packages, once per checkout
+bun run test                          # Run every test once, but the integration tests
+bun run test tests/scan.test.js       # Run a single file
+bun run test --changed                # Only tests affected by uncommitted changes
+bun run test:integration              # The compiled and the installed command
+bun run test:watch                    # Watch mode
+bun run test:coverage                 # Coverage
+bun run mutate                        # Mutation tests, with mutagen
+bun run check                         # Lint and layout
 ```
+
+`bun test`, without `run`, starts Bun's own test runner, which these tests are not for.

@@ -61,13 +61,20 @@ vi.mock("node:fs", async importOriginal => {
 })
 
 const FILES = {
-  "package.json": '{ "name": "garden", "workspaces": ["packages/T*"] }',
+  "package.json":
+    '{ "name": "garden", "workspaces": ["packages/T*", "sheds/**"] }',
   "packages/tools/package.json":
     '{ "name": "@garden/tools", "exports": { "./*": "./src/*.ts" } }',
   "packages/tools/src/spade.ts": "export const spade = 1\n",
   "packages/tools/src/hoe.ts":
     "import './..\\\\..\\\\..\\\\src\\\\lib\\\\hoe.ts'\n",
   "packages/tools/test/spade.test.ts": "",
+  // To \ or to /, which of these two folders comes first differs
+  "sheds/a/b/package.json": '{ "name": "@garden/shed" }',
+  "sheds/a/b/index.ts": "",
+  "sheds/a0/package.json": '{ "name": "@garden/shed" }',
+  "sheds/a0/index.ts": "",
+  "sheds/door.ts": "import '@garden/shed'\n",
   "src/main.ts": [
     "import '@garden/tools/spade'",
     "import './lib/rake'",
@@ -126,6 +133,9 @@ describe("xray on Windows", () => {
       "packages/tools/src/hoe.ts",
       "packages/tools/src/spade.ts",
       "packages/tools/test/spade.test.ts",
+      "sheds/a/b/index.ts",
+      "sheds/a0/index.ts",
+      "sheds/door.ts",
       "src/lib/broken.ts",
       "src/lib/fork.ts",
       "src/lib/hoe.ts",
@@ -145,6 +155,14 @@ describe("xray on Windows", () => {
       "packages/tools/test/spade.test.ts"
     ])
     expect(index["src/lib/rake.ts"].tests).toEqual(["tests/lib/rake.test.ts"])
+  })
+
+  it("lists the files of two packages with one name in the order they have elsewhere", async () => {
+    const { written: index } = await ask("C:\\garden")
+    expect(index["sheds/door.ts"].dependencies).toEqual([
+      "sheds/a/b/index.ts",
+      "sheds/a0/index.ts"
+    ])
   })
 
   it("warns with / in the paths, and says that another drive has no such file", async () => {

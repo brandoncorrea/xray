@@ -413,7 +413,7 @@ describe("scan on a workspace", () => {
       )
       expect(warnings).toContain(
         "xray: warning: failed to read <project>/packages/tools/package.json: " +
-          `Unexpected token '}', "{ "name": }" is not valid JSON\n`
+          "JSON Parse error: Unexpected token '}'\n"
       )
     })
 

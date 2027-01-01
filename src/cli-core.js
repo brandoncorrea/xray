@@ -1,8 +1,7 @@
 import { writeFileSync } from "node:fs"
-import { createRequire } from "node:module"
 import { resolve } from "node:path"
-import { Writable } from "node:stream"
 
+import { version } from "../package.json"
 import { parseArgs } from "./args.js"
 import { loadConfig } from "./config.js"
 import { isFile } from "./fileSystem.js"
@@ -12,6 +11,7 @@ import output from "./output.js"
 import { scan } from "./scan.js"
 import { withSlashes } from "./scanPaths.js"
 import { shownPath } from "./shownPath.js"
+import { followWrites, isStream } from "./streams.js"
 
 const HELP = `xray - dependency analysis tool
 
@@ -41,70 +41,21 @@ Options:
 
 Config: xray.config.js (extensions, exclude, include, testPatterns)`
 
-// Exits once each of stdout and stderr that anything has fetched, even
-// without writing to it, has flushed what was written. Writes to a pipe
-// are asynchronous, so exiting at once would cut them off, and waiting for
-// the process to end by itself would wait on anything xray.config.js left
-// open. Each stream is listened on from the moment anything creates it,
-// xray.config.js included. run itself creates neither, because creating a
-// stream makes a pipe non-blocking, and `-o /dev/stdout` would then fail
-// with EAGAIN; on macOS, creating one on a terminal that has gone blocks
-// for ever.
+// Exits once stdout and stderr have handed on all that was written to them.
+// Writes to a pipe are asynchronous, so exiting at once would cut them off,
+// and waiting for the process to end by itself would wait on anything
+// xray.config.js left open. Bun tells of a warning that it raised, and of a
+// promise that it let fail, once it has done all that is ready to run, so
+// that goes first.
 export async function run(proc) {
-  const streams = listenFromCreation(proc)
+  const streams = [proc.stdout, proc.stderr].filter(isStream)
+  const waits = streams.map(followWrites)
   const exitCode = await main(proc.argv.slice(2))
-  await Promise.all(streams.map(flushed))
-  proc.exit(exitCode)
-}
-
-// Puts the listener on proc.stdout and proc.stderr the moment anything
-// first fetches them, and returns the list of those fetched so far. Code
-// run before xray, such as a preload, may have redefined either one. A
-// plain value holds a stream already created, so it is listened on and
-// listed at once. A getter that cannot be redefined cannot be wrapped, and
-// fetching it could create its stream, so it is left alone, as is a
-// property that is missing or holds no stream.
-function listenFromCreation(proc) {
-  const streams = []
-  const listenOn = stream => {
-    if (stream instanceof Writable) {
-      ignoreFailedWrites(stream)
-      streams.push(stream)
-    }
-  }
-  for (const name of ["stdout", "stderr"]) {
-    const descriptor = Object.getOwnPropertyDescriptor(proc, name)
-    const { get, configurable } = descriptor ?? {}
-    if (get && configurable) listenOnFirstFetch(proc, name, get, listenOn)
-    else if (!get) listenOn(proc[name])
-  }
-  return streams
-}
-
-function listenOnFirstFetch(proc, name, getStream, listenOn) {
-  let stream
-  Object.defineProperty(proc, name, {
-    get() {
-      if (!stream) {
-        stream = getStream.call(proc)
-        listenOn(stream)
-      }
-      return stream
-    }
-  })
-}
-
-// An empty write calls back once every earlier write has been handled, or
-// at once with an error if the stream has failed
-function flushed(stream) {
-  return new Promise(resolve => stream.write("", resolve))
-}
-
-// A write that fails, because the reader has stopped early as `head` does or
-// the descriptor refuses writes, has lost its output. As in 0.1.0, that
-// prints no stack trace and leaves the exit code as it was.
-function ignoreFailedWrites(stream) {
-  stream.on("error", () => {})
+  await new Promise(resolve => setImmediate(resolve))
+  await Promise.all(waits.map(wait => wait()))
+  // An explicit 0 would hide an error that the config has thrown since it
+  // was loaded, and the exit code that it may have set
+  proc.exit(exitCode || undefined)
 }
 
 export async function main(argv, { write = defaultWrite } = {}) {
@@ -128,16 +79,9 @@ export async function main(argv, { write = defaultWrite } = {}) {
     )
     return 1
   }
-  if (args.help) write(`${HELP}\n`)
-  else if (args.version) write(`${getVersion()}\n`)
-  else return doScan(args, write)
-  return 0
-}
-
-function getVersion() {
-  const require = createRequire(import.meta.url)
-  const { version } = require("../package.json")
-  return version
+  if (args.help) return writeOrReportFailure(`${HELP}\n`, write)
+  if (args.version) return writeOrReportFailure(`${version}\n`, write)
+  return doScan(args, write)
 }
 
 async function doScan(args, write) {
@@ -181,29 +125,30 @@ function writeOutput(data, args, write) {
   const indent = shouldPrettyPrint(args) ? 2 : undefined
   const sorted = sortResult(data, args)
   const json = `${JSON.stringify(sorted, null, indent)}\n`
-  return writeOrReportFailure(json, args.output, write)
+  return writeOrReportFailure(json, write, args.output)
 }
 
 // Returns the exit code. A write that fails, such as -o into a missing
-// directory, is reported here, after the warnings already queued on stderr.
-// Thrown, it would end xray before they flush, and Node's report of it,
-// written straight to the descriptor, would be lost to a slow reader too.
+// directory or to a stdout on a full disk, is reported here, after the
+// warnings already queued on stderr. Thrown, it would end xray before they
+// are handed on.
 // Only the write is caught: an error in preparing the output is a bug, and
-// Node's full report of it, with its class and stack, is what fixing it
+// Bun's full report of it, with its class and stack, is what fixing it
 // needs.
-function writeOrReportFailure(json, outputPath, write) {
+async function writeOrReportFailure(text, write, outputPath) {
   try {
-    write(json, outputPath)
+    await write(text, outputPath)
     return 0
   } catch (error) {
-    output.error(`${error.message}\n`)
+    const place = outputPath ? "" : "Cannot write to stdout: "
+    output.error(`${place}${error.message}\n`)
     return 1
   }
 }
 
-function defaultWrite(json, outputPath) {
-  if (outputPath) writeFileSync(outputPath, json)
-  else output.log(json)
+async function defaultWrite(text, outputPath) {
+  if (outputPath) writeFileSync(outputPath, text)
+  else await output.log(text)
 }
 
 function sortResult(result, args) {

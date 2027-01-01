@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { dirname, relative, sep } from "node:path"
 
 // A path that cannot be read, for whatever reason, counts as not there
@@ -8,6 +8,14 @@ export function isFile(path) {
 
 export function isFolder(path) {
   return statOrNothing(path)?.isDirectory()
+}
+
+// What is in the folder, by name. The file system has an order of its own,
+// which differs between systems, and would make the index differ too.
+export function entriesIn(folder) {
+  return readdirSync(folder, { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : 1
+  )
 }
 
 // Without the mark that some Windows programs put at the start of a file

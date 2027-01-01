@@ -8,6 +8,7 @@ import { createImportLocator } from "../src/locateImport.js"
 import { shownPath } from "../src/shownPath.js"
 import { HANG_LIMIT_MS } from "./helpers/hangLimit.js"
 import { IMPORTERS, setupLayout, SPECIFIERS } from "./helpers/layouts.js"
+import { NODE } from "./helpers/node.js"
 import { askNode, askTypeScript, questionsIn } from "./helpers/resolvers.js"
 
 const LAYOUTS = Array.from({ length: 8 }, (_, index) => index + 1)
@@ -34,8 +35,10 @@ describe.for(LAYOUTS)("the files an import names in workspace %i", seed => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it("include each that Node finds", { timeout: HANG_LIMIT_MS }, () =>
-    expectAllFound(askNode)
+  it.runIf(NODE)(
+    "include each that Node finds, which takes Node on the PATH",
+    { timeout: HANG_LIMIT_MS },
+    () => expectAllFound(askNode)
   )
 
   it("include each that TypeScript finds", () => expectAllFound(askTypeScript))

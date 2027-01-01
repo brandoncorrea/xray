@@ -1,12 +1,14 @@
 import { spawn } from "node:child_process"
 import { closeSync, existsSync, openSync, statSync } from "node:fs"
-import { devNull } from "node:os"
+import { devNull, tmpdir } from "node:os"
 import { text } from "node:stream/consumers"
 import { setTimeout as wait } from "node:timers/promises"
-import { fileURLToPath } from "node:url"
+
+import { COMMAND, startXray } from "./command.js"
 
 const POLL_INTERVAL_MS = 10
-const CLI = fileURLToPath(new URL("../../src/cli.js", import.meta.url))
+const SLOW_READER_PAUSE_MS = 50
+const READER_DELAY_MS = 1000
 
 // The xray command line, as runInShell hands it to sh. A pipeline's exit
 // status is the reader's and not every sh has pipefail, so xray's own
@@ -24,15 +26,12 @@ const GUARD = "( trap '' PIPE; read _ <&4; kill -9 -$$ ) &"
 // what is left of the group, the guard included, is killed.
 export async function runInShell(pipeline, args, { env, signal }) {
   const script = `${GUARD} { ${pipeline}; } 4<&-; kill -9 -$$`
-  const shell = spawn(
-    "sh",
-    ["-c", script, "sh", process.execPath, CLI, ...args],
-    {
-      stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
-      env: { ...process.env, ...env },
-      detached: true
-    }
-  )
+  const shell = spawn("sh", ["-c", script, "sh", ...COMMAND, ...args], {
+    cwd: tmpdir(),
+    stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
+    env: { ...process.env, ...env },
+    detached: true
+  })
   const [, output, errors, xrayStatus, held] = shell.stdio
   signal.addEventListener("abort", () => held.destroy())
   const [stdout, stderr, status] = await Promise.all(
@@ -45,6 +44,14 @@ export async function runInShell(pipeline, args, { env, signal }) {
 // gives xray's exit status and what was read.
 export const viaShell = signal => ({
   readAll: args => runInShell(`${XRAY} | cat`, args, { signal }),
+
+  // Reads nothing for a while, then a little, then the rest
+  readSlowly: args =>
+    runInShell(
+      `${XRAY} | { sleep 0.5; dd bs=1000 count=1 2>/dev/null; sleep 0.5; cat; }`,
+      args,
+      { signal }
+    ),
 
   // Reads 100 characters of one stream, and closes it
   readStartOf: (stream, args) =>
@@ -88,8 +95,19 @@ export const viaShell = signal => ({
 })
 
 // The same without sh, which Windows lacks
-export const viaNode = signal => ({
+export const viaSpawn = signal => ({
   readAll: args => readBoth(startXray(args, { signal })),
+
+  readSlowly: async args => {
+    const xray = startXray(args, { signal })
+    const status = ended(xray)
+    const chunks = []
+    for await (const chunk of xray.stdout) {
+      chunks.push(chunk)
+      await wait(SLOW_READER_PAUSE_MS)
+    }
+    return { status: await status, stdout: Buffer.concat(chunks).toString() }
+  },
 
   readStartOf: async (stream, args) => {
     const xray = startXray(args, { signal })
@@ -127,21 +145,30 @@ export const viaNode = signal => ({
   }
 })
 
-// The signal, that of a test, ends xray when the test's time is up
-export function startXray(
-  args,
-  { env, signal, stdout = "pipe", stderr = "pipe" }
-) {
-  return spawn(process.execPath, [CLI, ...args], {
-    stdio: ["ignore", stdout, stderr],
-    env: { ...process.env, ...env },
-    signal
-  })
+// Reads nothing at first. xray, if it did not wait, would end then.
+export async function readLate(xray) {
+  const status = ended(xray)
+  await Promise.race([status, wait(READER_DELAY_MS)])
+  return readBoth(xray, status)
 }
 
-export async function readBoth(xray) {
+// Reads stdout once stderr has said the text, or has ended without it
+export async function readOnceSaid(said, xray) {
+  const status = ended(xray)
+  await new Promise(resolve => {
+    let printed = ""
+    xray.stderr.on("end", resolve).on("data", chunk => {
+      printed += chunk
+      if (printed.includes(said)) resolve()
+    })
+  })
+  const stdout = await text(xray.stdout)
+  return { status: await status, stdout }
+}
+
+export async function readBoth(xray, ending = ended(xray)) {
   const [status, stdout, stderr] = await Promise.all([
-    ended(xray),
+    ending,
     readUnlessClosed(xray.stdout),
     readUnlessClosed(xray.stderr)
   ])

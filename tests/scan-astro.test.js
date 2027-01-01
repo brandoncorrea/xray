@@ -91,16 +91,15 @@ describe("scan where there is no compiler for .astro files", () => {
   beforeEach(async () => {
     vi.resetModules()
     await import("./setup.js")
-    vi.doMock("node:module", async importOriginal => ({
-      ...(await importOriginal()),
-      createRequire: () => name => {
-        throw new Error(`Cannot find ${name}\nRequire stack: …`)
+    vi.doMock("../src/astroPackage.js", () => ({
+      requireAstroPackage() {
+        throw new Error("Cannot find @astrojs/compiler-rs\nRequire stack: …")
       }
     }))
   })
 
   afterEach(() => {
-    vi.doUnmock("node:module")
+    vi.doUnmock("../src/astroPackage.js")
     vi.resetModules()
   })
 

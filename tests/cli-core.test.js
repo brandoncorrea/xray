@@ -31,27 +31,23 @@ function captureOutput() {
   }
 }
 
-// Notes in `touched` the name of each stream that is fetched from it
 function fakeProcess(...args) {
-  const streams = { stdout: discardingStream(), stderr: discardingStream() }
-  const touched = new Set()
   return {
-    argv: ["node", ...args],
-    get stdout() {
-      touched.add("stdout")
-      return streams.stdout
-    },
-    get stderr() {
-      touched.add("stderr")
-      return streams.stderr
-    },
-    touched,
+    argv: ["bun", ...args],
+    stdout: discardingStream(),
+    stderr: discardingStream(),
     exit: vi.fn()
   }
 }
 
 function discardingStream() {
   return new Writable({ write: (chunk, encoding, done) => done() })
+}
+
+// Without an exit code of xray's own, one that the config has set counts, and
+// so does an error that it has thrown
+function expectSuccess(proc) {
+  expect(proc.exit).toHaveBeenCalledExactlyOnceWith(undefined)
 }
 
 // A stream that holds its first write until release is called
@@ -64,17 +60,6 @@ function holdingStream() {
     }
   })
   return { stream, release: () => release() }
-}
-
-// As a preload may: process.stdout becomes a plain value holding the stream
-function holdingAsValue(proc, stream) {
-  Object.defineProperty(proc, "stdout", {
-    value: stream,
-    writable: true,
-    configurable: true,
-    enumerable: true
-  })
-  return proc
 }
 
 function rmdir(root) {
@@ -101,13 +86,13 @@ describe("CLI Core", () => {
       const proc = fakeProcess("cli.js", "--help")
       await run(proc)
       expect(spy.mock.calls[0][0]).toContain("Usage: xray")
-      expect(proc.exit).toHaveBeenCalledWith(0)
+      expectSuccess(proc)
     })
 
     it("strips first two argv elements before passing to main", async () => {
       const proc = fakeProcess("--bogus", "--help")
       await run(proc)
-      expect(proc.exit).toHaveBeenCalledWith(0)
+      expectSuccess(proc)
     })
 
     it("exits 0 after a successful scan", async () => {
@@ -118,7 +103,7 @@ describe("CLI Core", () => {
       const proc = fakeProcess("cli.js", root, "--compact")
       try {
         await run(proc)
-        expect(proc.exit).toHaveBeenCalledWith(0)
+        expectSuccess(proc)
       } finally {
         rmdir(root)
       }
@@ -137,128 +122,79 @@ describe("CLI Core", () => {
       expect(() => proc.stdout.emit("error", ioError)).not.toThrow()
     })
 
-    describe("with the index going to a file", () => {
-      let root
-
-      beforeAll(() => {
-        root = setupFixture({ "src/app.js": "export const x = 1\n" })
-      })
-
-      afterAll(() => {
-        rmdir(root)
-      })
-
-      function indexToFile() {
-        return fakeProcess("cli.js", root, "-o", join(root, "index.json"))
+    it("listens on both streams while main runs, for xray.config.js may write to them", async () => {
+      const proc = fakeProcess("cli.js", "--version")
+      const running = run(proc)
+      const ioError = Object.assign(new Error("write EIO"), { code: "EIO" })
+      for (const stream of [proc.stdout, proc.stderr]) {
+        expect(() => stream.emit("error", ioError)).not.toThrow()
       }
-
-      // Creating a stream on a terminal that has gone can block for ever
-      it("touches neither stream when nothing else fetches them", async () => {
-        const proc = indexToFile()
-        await run(proc)
-        expect([...proc.touched]).toEqual([])
-        expect(proc.exit).toHaveBeenCalledWith(0)
-      })
-
-      // xray.config.js may fetch either stream and write to it while main runs
-      it.for(["stdout", "stderr"])(
-        "listens on %s from the moment anything fetches it, and touches nothing else",
-        async name => {
-          const proc = indexToFile()
-          const running = run(proc)
-          const ioError = Object.assign(new Error("write EIO"), { code: "EIO" })
-          expect(() => proc[name].emit("error", ioError)).not.toThrow()
-          await running
-          expect([...proc.touched]).toEqual([name])
-          expect(proc.exit).toHaveBeenCalledWith(0)
-        }
-      )
-
-      // A config sees and may redefine either property, as under 0.1.0
-      it.for(["stdout", "stderr"])(
-        "leaves %s enumerable and configurable, with no setter",
-        async name => {
-          const proc = indexToFile()
-          const running = run(proc)
-          expect(Object.getOwnPropertyDescriptor(proc, name)).toMatchObject({
-            enumerable: true,
-            configurable: true,
-            set: undefined
-          })
-          await running
-        }
-      )
+      await running
+      expectSuccess(proc)
     })
 
-    // Code that runs before xray, such as a --require or --import preload,
-    // may have redefined either stream before run begins
-    describe("with a stream redefined before it starts", () => {
-      it("listens at once on a stream held as a plain value", async () => {
-        const stream = discardingStream()
-        const proc = holdingAsValue(fakeProcess("cli.js", "--version"), stream)
-        const running = run(proc)
-        const ioError = Object.assign(new Error("write EIO"), { code: "EIO" })
-        expect(() => stream.emit("error", ioError)).not.toThrow()
-        await running
-        expect(proc.exit).toHaveBeenCalledWith(0)
-      })
-
-      it("waits for a stream held as a plain value to flush", async () => {
+    it.for(["stdout", "stderr"])(
+      "waits until %s has handed on what was written to it",
+      async name => {
         const { stream, release } = holdingStream()
-        stream.write("preload: loaded\n")
-        const proc = holdingAsValue(fakeProcess("cli.js", "--version"), stream)
+        const proc = { ...fakeProcess("cli.js", "--version"), [name]: stream }
         const running = run(proc)
+        stream.write("config: loaded\n")
         await new Promise(resolve => setImmediate(resolve))
         expect(proc.exit).not.toHaveBeenCalled()
         release()
         await running
-        expect(proc.exit).toHaveBeenCalledWith(0)
-      })
-
-      it("writes nothing more to it while it waits", async () => {
-        const chunks = []
-        const stream = new Writable({
-          write(chunk, encoding, done) {
-            chunks.push(chunk)
-            done()
-          }
-        })
-        await run(holdingAsValue(fakeProcess("cli.js", "--version"), stream))
-        expect(chunks.join("")).toBe("")
-      })
-
-      // Its getter cannot be wrapped, and fetching it would create the stream
-      it("leaves alone a stream whose property cannot be redefined", async () => {
-        const proc = fakeProcess("cli.js", "--version")
-        Object.defineProperty(proc, "stdout", { configurable: false })
-        await run(proc)
-        expect([...proc.touched]).toEqual([])
-        expect(proc.exit).toHaveBeenCalledWith(0)
-      })
-
-      // It has write and on, but its write never calls back
-      const notAStream = {
-        write() {
-          return true
-        },
-        on() {
-          return this
-        }
+        expectSuccess(proc)
       }
-      it.for([
-        ["is missing", proc => delete proc.stdout, undefined],
-        [
-          "holds something that looks like a stream but is not one",
-          proc => holdingAsValue(proc, notAStream),
-          notAStream
-        ]
-      ])("leaves stdout as it is when it %s", async ([, redefine, left]) => {
-        const proc = fakeProcess("cli.js", "--version")
-        redefine(proc)
-        await run(proc)
-        expect(proc.stdout).toBe(left)
-        expect(proc.exit).toHaveBeenCalledWith(0)
+    )
+
+    it.for(["write", "end"])(
+      "hands on what a stream holds, whoever calls its %s meanwhile",
+      async name => {
+        const { stream, release } = holdingStream()
+        const proc = { ...fakeProcess("cli.js", "--version"), stdout: stream }
+        const running = run(proc)
+        stream.write("config: loaded\n")
+        await new Promise(resolve => setImmediate(resolve))
+        stream[name]("late")
+        await new Promise(resolve => setImmediate(resolve))
+        expect(proc.exit).not.toHaveBeenCalled()
+        release()
+        await running
+        expectSuccess(proc)
+      }
+    )
+
+    it("writes nothing more to a stream while it waits", async () => {
+      const chunks = []
+      const stdout = new Writable({
+        write(chunk, encoding, done) {
+          chunks.push(chunk)
+          done()
+        }
       })
+      await run({ ...fakeProcess("cli.js", "--version"), stdout })
+      expect(chunks.join("")).toBe("")
+    })
+
+    // Code that runs before xray, such as a preload, may have put something
+    // else in place of a stream. This has write and on, but never calls back.
+    const notAStream = {
+      write() {
+        return true
+      },
+      on() {
+        return this
+      }
+    }
+    it.for([
+      ["is missing", undefined],
+      ["looks like a stream but is not one", notAStream]
+    ])("leaves stdout as it is when it %s", async ([, stdout]) => {
+      const proc = { ...fakeProcess("cli.js", "--version"), stdout }
+      await run(proc)
+      expect(proc.stdout).toBe(stdout)
+      expectSuccess(proc)
     })
   })
 
@@ -600,7 +536,7 @@ describe("CLI Core", () => {
 
         // The failing isTTY check stands for any bug in preparing the index,
         // such as in sorting or serialising it
-        it("lets an error in preparing the index escape, for Node to report in full", async () => {
+        it("lets an error in preparing the index escape, for Bun to report in full", async () => {
           const isTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY")
           Object.defineProperty(process.stdout, "isTTY", {
             get() {
@@ -639,6 +575,22 @@ describe("CLI Core", () => {
         expect(spy).toHaveBeenCalled()
         expect(spy.mock.calls[0][0]).toContain("Usage: xray")
       })
+
+      it.each(["--help", "--version"])(
+        "says so and returns 1 when stdout does not take the output of %s",
+        async flag => {
+          spy.mockRejectedValue(new Error("ENOSPC: no space left"))
+          const errors = vi.spyOn(output, "error")
+          try {
+            expect(await main([flag])).toBe(1)
+            expect(errors.mock.calls).toEqual([
+              ["Cannot write to stdout: ENOSPC: no space left\n"]
+            ])
+          } finally {
+            errors.mockRestore()
+          }
+        }
+      )
 
       it("writes to file when output path given", async () => {
         const root = setupFixture({

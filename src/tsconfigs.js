@@ -1,7 +1,6 @@
-import { readdirSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 
-import { foldersUpFrom, isFile } from "./fileSystem.js"
+import { entriesIn, foldersUpFrom, isFile } from "./fileSystem.js"
 import { remembering } from "./remembering.js"
 import { readConfig } from "./tsconfigFile.js"
 
@@ -47,7 +46,7 @@ function referencesBeside({ folder, references }) {
 
 function namesIn(folder) {
   try {
-    return readdirSync(folder)
+    return entriesIn(folder).map(({ name }) => name)
   } catch {
     return []
   }

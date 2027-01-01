@@ -47,7 +47,7 @@ function memberFolders(root) {
   )
   return [...members.values()]
     .filter(folder => isFile(join(folder, "package.json")))
-    .sort()
+    .sort((a, b) => (shownPath(a) < shownPath(b) ? -1 : 1))
 }
 
 function follow({ isTakenAway }, folders, members) {

@@ -68,7 +68,7 @@ describe("the path a specifier gives", () => {
   })
 
   it("is none for a name, or for no proper URL", () => {
-    for (const specifier of ["a./b", "a../b", "file:///%"]) {
+    for (const specifier of ["a./b", "a../b", "file://[", "file:///a%2Fb"]) {
       expect(pathGiven(specifier, folder)).toBeUndefined()
     }
   })

@@ -6,15 +6,27 @@
     "xray": "./src/cli.js"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "bun": ">=1.5.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "bun",
+      "version": ">=1.5.0"
+    },
+    "packageManager": {
+      "name": "bun",
+      "version": ">=1.5.0"
+    }
   },
   "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest run --watch",
-    "test:coverage": "vitest run --coverage",
+    "build": "bun scripts/build.js",
+    "test": "bun --bun vitest run",
+    "test:integration": "bun --bun vitest run --config vitest.integration.config.js",
+    "test:watch": "bun --bun vitest",
+    "test:coverage": "bun --bun vitest run --coverage",
     "mutate": "mutagen --incremental --progress --parallel 8 --json reports/mutation/all.json",
     "mutate:dry": "mutagen --all --dry-run",
-    "check": "npm run lint && npm run format:check",
+    "check": "bun run lint && bun run format:check",
     "lint": "bun lint --max-warnings=0",
     "lint:fix": "bun fmt && bun lint --fix && bun fmt || (bun fmt && exit 1)",
     "format": "bun fmt",
@@ -30,7 +42,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@bwawan/mutagen": "^0.1.0",
+    "@bwawan/mutagen": "github:brandoncorrea/mutagen#1b8dd0427fa834b9fe84e116dec8b76fe396e175",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

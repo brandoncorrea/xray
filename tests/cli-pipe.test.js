@@ -1,20 +1,34 @@
 import { spawnSync } from "node:child_process"
-import { once } from "node:events"
-import { linkSync, readFileSync, rmSync } from "node:fs"
+import {
+  closeSync,
+  existsSync,
+  linkSync,
+  openSync,
+  readFileSync,
+  rmSync
+} from "node:fs"
 import { join } from "node:path"
-import { setTimeout as wait } from "node:timers/promises"
-import { pathToFileURL } from "node:url"
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi
+} from "vitest"
 
+import { startXray } from "./helpers/command.js"
 import { setupFixture } from "./helpers/fixtures.js"
 import { HANG_LIMIT_MS } from "./helpers/hangLimit.js"
 import {
   readBoth,
+  readLate,
+  readOnceSaid,
   runInShell,
-  startXray,
-  viaNode,
   viaShell,
+  viaSpawn,
   XRAY
 } from "./helpers/pipelines.js"
 
@@ -34,31 +48,38 @@ const FAST_CONFIG = "export default { testPatterns: ['tests/**/*.test.js'] }\n"
 // would have ended.
 const READER_AFTER_FAILED_INDEX =
   '{ exec 4<"$INDEX"; exec 4<&-; sleep 0.1; cat; }'
-const READER_DELAY_MS = 1000
 const CONFIG_KEEPING_A_TIMER =
   "setInterval(() => {}, 1000)\nexport default {}\n"
-const CONFIG_EXITING_ON_NEXT_TICK =
-  "process.nextTick(() => process.exit(3))\nexport default {}\n"
+const CONFIG_FAILING = "throw new Error('config: broken')\n"
+const CONFIG_REJECTING =
+  "Promise.reject(new Error('config: rejected'))\nexport default {}\n"
 const CONFIG_RAISING_A_WARNING =
   "process.emitWarning('config: careful')\nexport default {}\n"
 // A config that writes to a stream itself, as code that runs at load may
 const configWritingTo = stream =>
   `process.${stream}.write('config: loaded\\n')\nexport default {}\n`
-// Preloads, run before xray, that redefine process.stdout: what stdout
-// then is, the preload's file and its code
-const PRELOADS = [
+// What a config may do with a stream while xray waits for the reader
+const WAYS_TO_USE = [
+  ["write", "stream.write('late')"],
+  ["a write it has kept", "write('late')"],
   [
-    "a plain value",
-    "plain-value.mjs",
-    "Object.defineProperty(process, 'stdout', { value: process.stdout, " +
-      "writable: true, configurable: true, enumerable: true })\n"
+    "the write of every stream",
+    "Writable.prototype.write.call(stream, 'late')"
   ],
-  [
-    "fixed so that it cannot be redefined",
-    "fixed.mjs",
-    "Object.defineProperty(process, 'stdout', { configurable: false })\n"
-  ]
+  ["end", "stream.end('late')"],
+  ["destroy", "stream.destroy()"]
 ]
+const configUsingLater = (name, use) => `import { Writable } from "node:stream"
+const stream = process.${name}
+const write = stream.write.bind(stream)
+setInterval(() => ${use}, 10)
+${FAST_CONFIG}`
+// Passes on what is written, and nothing else, such as a callback
+const CONFIG_WRAPPING_WRITE = `const write = process.stdout.write.bind(process.stdout)
+process.stdout.write = chunk => write(chunk)
+${FAST_CONFIG}`
+// Takes no more than a full disk does. Linux has it.
+const FULL_DISK = "/dev/full"
 // Opens a terminal, closes its far end as a terminal window does when it is
 // shut, puts the near end on file descriptor $1 and runs the rest of the line
 const ON_GONE_TERMINAL =
@@ -67,21 +88,21 @@ const ON_GONE_TERMINAL =
 const onWindows = process.platform === "win32"
 
 // Runs the tests once for each way of joining xray to a reader. On Linux and
-// macOS both run, and Windows has no sh. Pipes there are another matter:
-// Node writes to them synchronously, so xray waits in each write until
-// somebody reads, and has no output left to lose when it ends.
+// macOS both run, and Windows has no sh. Pipes there are another matter: Bun
+// writes to them synchronously, so xray does nothing else until somebody
+// reads, and has no output left to lose when it ends.
 function describeForEach(name, defineTests) {
   const readBy = createReader =>
     it.extend("reader", ({ signal }) => createReader(signal))
   describe.skipIf(onWindows)(`${name}, with sh, which Windows lacks`, () =>
     defineTests(readBy(viaShell))
   )
-  describe(`${name}, with Node`, () => defineTests(readBy(viaNode)))
+  describe(`${name}, started by the test`, () => defineTests(readBy(viaSpawn)))
 }
 
-function largeProject() {
+function largeProject(config = FAST_CONFIG) {
   const root = setupFixture({
-    "xray.config.js": FAST_CONFIG,
+    "xray.config.js": config,
     [HUB]: "export const hub = 1\n",
     [moduleFile(0)]:
       "import { hub } from './hub.js'\nexport const value = hub\n",
@@ -92,9 +113,9 @@ function largeProject() {
   return root
 }
 
-function unparseableProject() {
+function unparseableProject(config = FAST_CONFIG) {
   const root = setupFixture({
-    "xray.config.js": FAST_CONFIG,
+    "xray.config.js": config,
     [moduleFile(0)]: "export const = 1\n"
   })
   linkCopies(root, moduleFile)
@@ -148,12 +169,23 @@ describeForEach("CLI writing into a pipe", it => {
   ])(
     "delivers the whole %s output to the reader",
     async ([, flags], { reader }) => {
-      const { stdout } = await reader.readAll([root, ...flags])
+      const { status, stdout } = await reader.readAll([root, ...flags])
       // Lost bytes are always the last ones: no shorter JSON text would parse
       JSON.parse(stdout)
       expect(stdout.at(-1)).toBe("\n")
+      expect(status).toBe(0)
     }
   )
+
+  it("delivers the whole index to a reader that starts late and reads slowly", async ({
+    reader
+  }) => {
+    const file = join(root, "index.json")
+    await reader.readAll([root, "--compact", "-o", file])
+    const { status, stdout } = await reader.readSlowly([root, "--compact"])
+    expect(stdout === readFileSync(file, "utf8")).toBe(true)
+    expect(status).toBe(0)
+  })
 
   it("ends quietly with its usual exit code when the reader stops early", async ({
     reader
@@ -209,7 +241,7 @@ describeForEach("CLI writing warnings into a pipe", it => {
         join(root, "index.json"),
         args
       )
-      // and nothing else, such as a warning from Node about xray's listeners
+      // and nothing else, such as a warning from Bun about xray's listeners
       expect(completeWarningsIn(stderr).join("")).toBe(stderr)
     }
   )
@@ -218,12 +250,12 @@ describeForEach("CLI writing warnings into a pipe", it => {
     signal
   }) => {
     const index = join(root, "no-such-folder", "index.json")
-    const xray = startXray([root, "-o", index], { signal })
-    // Nothing reads meanwhile. xray, if it did not wait, would end here. On
-    // a busy computer the write may not have failed by now, and the test
-    // then shows less: the one with a fifo, below, always waits for that.
-    await Promise.race([once(xray, "exit"), wait(READER_DELAY_MS)])
-    const { status, stderr } = await readBoth(xray)
+    // On a busy computer the write may not have failed when this starts to
+    // read, and the test then shows less: the one with a fifo, below, always
+    // waits for that.
+    const { status, stderr } = await readLate(
+      startXray([root, "-o", index], { signal })
+    )
     const warnings = completeWarningsIn(stderr).join("")
     expect(stderr.slice(warnings.length)).toMatch(/^ENOENT: [^\n]*\n$/)
     expect(status).toBe(1)
@@ -289,42 +321,145 @@ describeForEach("CLI with a config that writes for itself", it => {
   })
 })
 
-describeForEach("CLI after a preload has redefined process.stdout", it => {
+describeForEach("CLI with a config that goes on while xray waits", it => {
+  let root
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it.for(WAYS_TO_USE)(
+    "delivers the whole index when it calls %s on stdout",
+    async ([, use], { reader }) => {
+      root = largeProject(configUsingLater("stdout", use))
+      const { status, stdout } = await reader.readSlowly([root])
+      JSON.parse(stdout.replace(/(late)*$/, ""))
+      expect(status).toBe(0)
+    }
+  )
+
+  it.for(WAYS_TO_USE)(
+    "delivers every warning when it calls %s on stderr",
+    async ([, use], { signal }) => {
+      root = unparseableProject(configUsingLater("stderr", use))
+      const { status, stderr } = await readLate(
+        startXray([root, "--file", moduleFile(0)], { signal })
+      )
+      const warnings = completeWarningsIn(stderr).join("")
+      expect(stderr.slice(warnings.length)).toMatch(/^(late)*$/)
+      expect(status).toBe(0)
+    }
+  )
+
+  it.for([
+    ["and leaves nothing running", CONFIG_WRAPPING_WRITE],
+    [
+      "and leaves a timer running",
+      `setInterval(() => {}, 1000)\n${CONFIG_WRAPPING_WRITE}`
+    ]
+  ])(
+    "delivers the whole index, and ends, when it wraps stdout's write %s",
+    async ([, config], { reader }) => {
+      root = largeProject(config)
+      const { status, stdout } = await reader.readSlowly([root])
+      JSON.parse(stdout)
+      expect(status).toBe(0)
+    }
+  )
+
+  it("delivers the whole index, and exits 1, when it has let a promise fail", async ({
+    reader
+  }) => {
+    root = largeProject(
+      `Promise.reject(new Error('config: failed'))\n${FAST_CONFIG}`
+    )
+    const { status, stdout } = await reader.readSlowly([root])
+    JSON.parse(stdout)
+    expect(status).toBe(1)
+  })
+
+  // On Windows no timer runs before somebody reads the index, since the
+  // write waits for the reader
+  it.skipIf(onWindows)(
+    "delivers the whole index, and exits 1, when it throws while xray waits, which on Windows does nothing else",
+    async ({ signal }) => {
+      root = largeProject(
+        `setTimeout(() => { throw new Error('config: failed') }, 10)\n${FAST_CONFIG}`
+      )
+      const { status, stdout } = await readOnceSaid(
+        "config: failed",
+        startXray([root], { signal })
+      )
+      JSON.parse(stdout)
+      expect(status).toBe(1)
+    }
+  )
+
+  it("exits with the code that it sets, unless xray fails", async ({
+    reader
+  }) => {
+    root = largeProject(`process.exitCode = 5\n${FAST_CONFIG}`)
+    const found = await reader.readAll([root])
+    JSON.parse(found.stdout)
+    expect(found.status).toBe(5)
+    const failed = await reader.readAll([root, "--file", "no-such-file.js"])
+    expect(failed.status).toBe(1)
+  })
+})
+
+describeForEach("CLI whose output cannot be written", it => {
   let root
 
   beforeAll(() => {
-    const files = PRELOADS.map(([, file, code]) => [`preloads/${file}`, code])
-    root = setupFixture({
-      "src/app.js": "export const app = 1\n",
-      ...Object.fromEntries(files)
-    })
+    root = largeProject()
   })
 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it.for(PRELOADS)(
-    "keeps its usual exit code when stdout refuses writes and is %s",
-    async ([, file], { reader }) => {
-      const preload = pathToFileURL(join(root, "preloads", file))
-      const env = { NODE_OPTIONS: `--import "${preload}"` }
-      const { status, stderr } = await reader.refuse("stdout", [root], env)
-      expect(stderr).toBe("")
-      expect(status).toBe(0)
+  it.for([
+    ["the index", () => [root]],
+    ["the help", () => ["--help"]],
+    ["the version", () => ["--version"]]
+  ])(
+    "says so and exits 1 when stdout refuses %s",
+    async ([, args], { reader }) => {
+      const { status, stderr } = await reader.refuse("stdout", args())
+      expect(stderr).toMatch(/^Cannot write to stdout: E[^\n]*\n$/)
+      expect(status).toBe(1)
+    }
+  )
+
+  it.skipIf(!existsSync(FULL_DISK))(
+    "says so and exits 1 when the disk is full, which takes /dev/full",
+    async ({ signal }) => {
+      const disk = openSync(FULL_DISK, "w")
+      try {
+        const { status, stderr } = await readBoth(
+          startXray([root], { signal, stdout: disk })
+        )
+        expect(stderr).toBe(
+          "Cannot write to stdout: ENOSPC: no space left on device, write\n"
+        )
+        expect(status).toBe(1)
+      } finally {
+        closeSync(disk)
+      }
     }
   )
 })
 
 describeForEach("CLI ending", it => {
-  let root, exitingRoot, warningRoot
+  let root, failingRoot, rejectingRoot, warningRoot
 
   beforeAll(() => {
     const app = { "src/app.js": "export const app = 1\n" }
     root = setupFixture({ ...app, "xray.config.js": CONFIG_KEEPING_A_TIMER })
-    exitingRoot = setupFixture({
+    failingRoot = setupFixture({ ...app, "xray.config.js": CONFIG_FAILING })
+    rejectingRoot = setupFixture({
       ...app,
-      "xray.config.js": CONFIG_EXITING_ON_NEXT_TICK
+      "xray.config.js": CONFIG_REJECTING
     })
     warningRoot = setupFixture({
       ...app,
@@ -333,7 +468,7 @@ describeForEach("CLI ending", it => {
   })
 
   afterAll(() => {
-    for (const fixture of [root, exitingRoot, warningRoot]) {
+    for (const fixture of [root, failingRoot, rejectingRoot, warningRoot]) {
       rmSync(fixture, { recursive: true, force: true })
     }
   })
@@ -346,27 +481,32 @@ describeForEach("CLI ending", it => {
     expect(status).toBe(0)
   })
 
-  // As 0.1.0 does. xray waits to flush each stream that anything has
-  // fetched, however briefly, and only that wait gives what the config
-  // queued a chance to run.
-  it("ends before anything the config queued can run when nothing has fetched stdout or stderr", async ({
-    reader
-  }) => {
-    const args = [exitingRoot, "-o", join(exitingRoot, "index.json")]
-    const { status } = await reader.readAll(args)
-    expect(status).toBe(0)
-  })
-
-  // Even when the pipe takes the whole index at once, xray waits to flush
-  // stdout, which it fetched to write the index, and Node prints the
-  // warnings it has queued before xray ends
-  it("lets Node print the warnings the config raised, however little it wrote", async ({
+  // Bun prints them in the tick after they are raised
+  it("lets Bun print the warnings the config raised, however fast the reader", async ({
     reader
   }) => {
     const { status, stdout, stderr } = await reader.readAll([warningRoot])
     JSON.parse(stdout)
     expect(stderr).toMatch(/Warning: config: careful\n/)
     expect(status).toBe(0)
+  })
+
+  it("reports a promise that the config let fail, and exits 1, however fast the reader", async ({
+    reader
+  }) => {
+    const { status, stdout, stderr } = await reader.readAll([rejectingRoot])
+    JSON.parse(stdout)
+    expect(stderr).toContain("config: rejected")
+    expect(status).toBe(1)
+  })
+
+  it("says why the config cannot be loaded, and exits 1", async ({
+    reader
+  }) => {
+    const { status, stdout, stderr } = await reader.readAll([failingRoot])
+    expect(stdout).toBe("")
+    expect(stderr).toContain("config: broken")
+    expect(status).toBe(1)
   })
 })
 

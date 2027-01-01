@@ -1,7 +1,6 @@
-import { readdirSync } from "node:fs"
 import { join, sep } from "node:path"
 
-import { isFolder, realPath } from "./fileSystem.js"
+import { entriesIn, isFolder, realPath } from "./fileSystem.js"
 import { charactersOf } from "./namePatterns.js"
 import { remembering } from "./remembering.js"
 
@@ -72,7 +71,9 @@ export function createFolders(onStep) {
 
 function readContent(path, onStep) {
   onStep(STEPS_TO_ASK)
-  const entries = entriesIn(path)?.filter(({ name }) => !isInstalled(name))
+  const entries = entriesOrNothing(path)?.filter(
+    ({ name }) => !isInstalled(name)
+  )
   const subfolders = entries?.filter(entry => entry.isDirectory()) ?? []
   const links = entries?.filter(entry => entry.isSymbolicLink())
   if (entries) onStep(entries.length)
@@ -102,9 +103,9 @@ function readContent(path, onStep) {
   }
 }
 
-function entriesIn(path) {
+function entriesOrNothing(path) {
   try {
-    return readdirSync(path, { withFileTypes: true })
+    return entriesIn(path)
   } catch {}
 }
 

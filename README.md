@@ -8,27 +8,56 @@ Designed to help AI agents orient themselves in a codebase without reading every
 
 xray runs on [Bun](https://bun.com) 1.5 or later, on Linux, macOS or Windows, and no longer on Node.js.
 
-For one project, add it as a development dependency, from the registry or by a commit of this repository, and start it there as `bun xray`:
+Install it from this repository, with Bun and Git. npm has only `@bwawan/xray` 0.1.0, an old version that runs on Node.js. The package called `xray` there is something else.
+
+### In a project
+
+Add it as a development dependency, by a commit or a tag of this repository, and start it there as `bun xray`:
 
 ```bash
-bun add --dev @bwawan/xray
 bun add --dev github:brandoncorrea/xray#<commit>
 ```
 
-For yourself, in every folder, install it with `bun add --global @bwawan/xray`, or [build it](#the-compiled-command).
+Everyone who works on the project then has the same xray. For a new version, give the same command with another commit.
 
-### The compiled command
+### For yourself, in every folder
 
-xray can be built into one file that needs neither Bun nor `node_modules` to run:
+Build the compiled command, one file that needs neither Bun nor `node_modules` to run, and put it in a folder on your `PATH`, such as `~/.local/bin`:
 
 ```bash
 git clone https://github.com/brandoncorrea/xray.git
 cd xray
 bun install --frozen-lockfile
 bun run build
+mkdir -p ~/.local/bin
+install -m 755 dist/xray ~/.local/bin/xray
 ```
 
-This writes `dist/xray`, or `dist/xray.exe` on Windows, for the kind of computer it is built on. Put it in a folder on your `PATH`. It gives the same output as the source and starts a little sooner. Bun itself is in it, so it takes about 150 MB.
+For a new version, the newest on `master`, go back to that clone, and replace the command:
+
+```bash
+git pull
+bun install --frozen-lockfile
+bun run build
+install -m 755 dist/xray ~/.local/bin/xray
+```
+
+To go back to an earlier one, take its commit in place of `git pull`, with `git switch --detach <commit>`, and do the rest as above. Versions up to 0.3.0 have no compiled command. Before the next `git pull`, return with `git switch master`.
+
+On Windows the build writes `dist\xray.exe`. Make the folder and copy the command there in PowerShell. Windows does not replace a program while it runs.
+
+```powershell
+New-Item -ItemType Directory -Force $HOME\.local\bin
+Copy-Item dist\xray.exe $HOME\.local\bin\xray.exe
+```
+
+### The compiled command
+
+It gives the same output as the source, for the kind of computer it is built on. Bun compiles xray to machine code when it builds it, ahead of time. So, on Linux, a project of a hundred files takes 0.1 seconds where the source takes 0.4, and one of 3,000 takes a third of the processor's time and half the memory, in about the same 4 seconds. On tens of thousands of files the source is the quicker one: 85 seconds against 102 for 68,000, in one run of each. Bun itself is in the file, so it takes about 160 MB.
+
+Bun calls compiling ahead of time experimental. `bun run measure <folder>` builds the command, and compares its output and what it takes with the source, on your own project.
+
+**Built-in objects are read-only in it.** Neither an `xray.config.js` nor a package that it imports can replace or remove most of what is built into JavaScript and Bun, such as `Array.prototype.push`, or add anything to `Object.prototype`. When one tries, xray prints the error, with the place of the change, and exits `1`. Take the change out, or start xray from its source, as `bun xray` [in a project](#in-a-project) that has it, which allows it. Adding a method of its own to another built-in object, such as `Array.prototype.last`, works. A change made with `Reflect`, or in a `try` that catches the error, fails without a word from xray.
 
 To read `.astro` files, it unpacks Astro's compiler, 7 MB, into the temporary folder, once for all runs.
 
@@ -318,7 +347,7 @@ CLI flags override config values: `--include` replaces config `include`, `--excl
 
 A file that `include` or `exclude` leaves out is not read, so it is missing from the `dependents` of what it imports. Exclude what a build writes, and folders that hold other checkouts of the project, but not scripts or tests.
 
-**Note:** xray executes `xray.config.js` via dynamic `import()`. Only scan directories you trust.
+**Note:** xray executes `xray.config.js` via dynamic `import()`. Only scan directories you trust. In [the compiled command](#the-compiled-command), most built-in objects are read-only to it.
 
 ## Examples
 
@@ -442,6 +471,9 @@ Install [Bun](https://bun.com) 1.5 or later, and then the packages:
 
     # Build the compiled command, dist/xray
     bun run build
+
+    # Compare the compiled command with the source: output, time and memory
+    bun run measure
 
 `bun test`, without `run`, starts Bun's own test runner, which these tests are not for.
 

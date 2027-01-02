@@ -88,4 +88,30 @@ export default {
     expect(config.extensions).toEqual([".ts", ".tsx"])
     expect(config.exclude).toEqual(DEFAULTS.exclude)
   })
+
+  // Bun's own words, which the integration tests hold against the compiled
+  // command
+  it("adds what to do to the error of a config that changes a read-only built-in object", async () => {
+    const reason =
+      "Cannot assign to Math.floor because built-in objects are read-only in a compiled executable"
+    await expect(
+      loadConfigFromFile(`throw new TypeError("${reason}")`)
+    ).rejects.toThrow(
+      new TypeError(
+        `${reason}\n` +
+          "xray.config.js, or something that it loads, made that change, which the compiled xray command does not allow. " +
+          "Take the change out, or add xray to the project from github:brandoncorrea/xray, and start it there as `bun xray`, which allows it."
+      )
+    )
+  })
+
+  it("leaves another TypeError of a config as it is", async () => {
+    await expect(
+      loadConfigFromFile('throw new TypeError("No such color")')
+    ).rejects.toThrow(new TypeError("No such color"))
+  })
+
+  it("passes on what a config throws that is no error", async () => {
+    await expect(loadConfigFromFile("throw undefined")).rejects.toBeUndefined()
+  })
 })

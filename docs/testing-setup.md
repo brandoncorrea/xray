@@ -30,6 +30,7 @@ tests/
   cli-core-sort.test.js         ← the order of the output
   cli-pipe.test.js              ← the real command, on real pipes
   cli-projects.test.js          ← the real command, in the folder of a project
+  compareCommands.test.js       ← scripts/compareCommands.js, which `bun run measure` uses
   filter.test.js
   parser.test.js
   resolvers.test.js             ← what Node and TypeScript find, against what xray finds
@@ -135,6 +136,11 @@ environment without the other.
 tests of the command on it. So a test that starts the command does it with `startXray` or
 `COMMAND`, never by the path of `src/cli.js`. It also installs xray in a project, with what
 Bun has in its cache or else from the registry.
+
+`bun run measure` compares the compiled command with the source: what they print, and the
+time and the memory they take, on xray itself and on its `node_modules`, or on the folders
+you give it. It exits 1 when one of them fails or prints anything else. Run it when Bun
+has a new version, since its compiler is experimental.
 
 ## Running Tests
 

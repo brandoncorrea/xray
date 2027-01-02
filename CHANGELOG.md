@@ -6,7 +6,7 @@ All notable changes to xray are documented in this file.
 
 ### Breaking changes
 
-- **Bun 1.5 or later, and no longer Node.js** — xray runs on Bun only. Started by Node, or by an older Bun, it says so on stderr and exits 1, with nothing on stdout. Install it with `bun add`, and start it as `xray`, or as `bun xray` in a project that has it. What xray finds stays the same: files that Node would find for an import are still listed
+- **Bun 1.5 or later, and no longer Node.js** — xray runs on Bun only. Started by Node, or by an older Bun, it says so on stderr and exits 1, with nothing on stdout. Install it from its repository with `bun add`, and start it as `xray`, or as `bun xray` in a project that has it. What xray finds stays the same: files that Node would find for an import are still listed
 - **No `.env` files** — Bun would load those of the folder it is started in, and xray tells it not to, so `xray.config.js` has the environment it had on Node
 - **`xray.config.js` runs on Bun too** — it may be written for either. An exit code that it sets with `process.exitCode` is now the one xray exits with, unless xray itself fails. An error that it throws after it has loaded, as from a timer, still gives exit code 1, and no longer cuts the output short
 - **Output that cannot be written is an error** — when stdout takes no more, as on a full disk, xray says so on stderr and exits 1, where it exited 0 without a word. A reader that stops early, such as `head`, still ends xray quietly
@@ -18,7 +18,7 @@ All notable changes to xray are documented in this file.
 
 ### Features
 
-- **A compiled command** — `bun run build`, in a clone of xray, writes `dist/xray`: one file for the kind of computer it is built on, which needs neither Bun nor `node_modules`
+- **A compiled command** — `bun run build`, in a clone of xray, writes `dist/xray`: one file for the kind of computer it is built on, which needs neither Bun nor `node_modules`. It is compiled ahead of time, which Bun calls experimental: on Linux, a project of a hundred files takes 0.1 s where the source takes 0.4 s, and one of 3,267 files takes 4 s of CPU time and 112 MB where the source takes 13 s and 227 MB, both in about 4 s. Built-in objects are read-only in it: an `xray.config.js` that changes one, such as `Array.prototype.push`, or that imports a package that does, ends xray with an error that says so and what to do, unless it catches the error or makes the change with `Reflect`. The source, as `bun xray`, still allows it
 - **Faster** — a project of 3,267 files, half of them in a second checkout of it, takes 4.1 s where 0.3.0 took 6.7 s on Node. Files that hold the same are parsed once, an import is found once for all the files of a folder, and the disk is asked far less. xray uses more than one processor core for it: 13.5 s of CPU time in all, where 0.3.0 used 10.6 s
 
 ### Fixes
@@ -28,6 +28,7 @@ All notable changes to xray are documented in this file.
 ### Development
 
 - The lockfile is `bun.lock`, in place of `package-lock.json`, and the scripts run on Bun
+- `bun run measure` compares the compiled command with the source: what they print, and the time and the memory they take
 - `bun run test:integration` runs the command's tests on the compiled command, and installs xray in a project
 
 ## 0.3.0 — 2026-12-30

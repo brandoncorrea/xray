@@ -20,6 +20,7 @@
   },
   "scripts": {
     "build": "bun scripts/build.js",
+    "measure": "bun scripts/measure.js",
     "test": "bun --bun vitest run",
     "test:integration": "bun --bun vitest run --config vitest.integration.config.js",
     "test:watch": "bun --bun vitest",

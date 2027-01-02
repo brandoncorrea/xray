@@ -22,17 +22,37 @@ const astroProgram = {
   }
 }
 
+export const AHEAD_OF_TIME = {
+  compile: {
+    aot: true,
+    // For xray.config.js, and what it imports
+    aotAllowCodeFromDisk: true,
+    // Bun advises more checks than it makes by itself for programs that
+    // handle untrusted input, as xray does. This one holds every index
+    // against the length where it is used. The other, proof-checks, checks
+    // types again at every read. With it, scans of two projects took 1.5 and
+    // 2.8 times the processor time, on Linux with Bun 1.5.0.
+    aotHarden: "bounds-checks"
+  }
+}
+
+// The other way that Bun has, for scripts/measure.js to tell whether the
+// first is still the better one
+export const WHILE_IT_RUNS = { format: "esm", bytecode: true }
+
 // Builds the xray command with all that it needs in one file, for the kind
 // of computer this runs on. Gives its path, which on Windows ends in .exe.
-export async function buildCommand(outfile) {
+export async function buildCommand(
+  outfile,
+  { compile, ...options } = AHEAD_OF_TIME
+) {
   const { outputs } = await Bun.build({
     entrypoints: [ENTRY],
     plugins: [astroProgram],
-    format: "esm",
-    // xray starts in half the time with it
-    bytecode: true,
+    ...options,
     compile: {
       outfile,
+      ...compile,
       // As `bun --no-env-file` does for the source
       autoloadDotenv: false,
       // What a project has in its bunfig.toml is for its own programs

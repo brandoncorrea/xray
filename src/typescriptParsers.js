@@ -54,7 +54,9 @@ function createTypescriptParser(languagePlugins) {
       const { program, errors } = parse(source, {
         sourceType,
         plugins: [...languagePlugins, ...PLUGINS_FOR_EVERY_FILE, decorators],
-        errorRecovery: true
+        errorRecovery: true,
+        attachComment: false,
+        locations: false
       })
       const error = errors.find(
         error => !TOLERATED_ERRORS.has(error.reasonCode)

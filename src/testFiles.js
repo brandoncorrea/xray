@@ -1,7 +1,8 @@
-import { basename, extname, join } from "node:path"
+import { basename, dirname, extname, join } from "node:path"
 
 import { writtenOut } from "./braceLists.js"
-import { isFile, isFolder } from "./fileSystem.js"
+import { createFileFinder } from "./fileFinder.js"
+import { isFolder } from "./fileSystem.js"
 import { remembering } from "./remembering.js"
 import { fits } from "./sequenceMatching.js"
 
@@ -23,14 +24,18 @@ export const DEFAULT_TEST_PATTERNS = [
 export function createTestFinder(projectRoot, testPatterns) {
   const patterns = withoutBraces(testPatterns)
   const isThere = remembering(folder => isFolder(join(projectRoot, folder)))
+  const isFile = createFileFinder()
+  const patternsFor = remembering(sourceFolder => {
+    const folders = foldersDownTo(sourceFolder)
+    return patterns.flatMap(pattern => placePattern(pattern, folders, isThere))
+  })
 
   return function findTestFiles(sourceFile) {
     const sourceName = basename(sourceFile, extname(sourceFile))
-    const folders = foldersHolding(sourceFile)
     const candidates = new Set(
-      patterns
-        .flatMap(pattern => placePattern(pattern, folders, isThere))
-        .map(pattern => withSourceName(pattern, sourceName))
+      patternsFor(dirname(sourceFile)).map(pattern =>
+        withSourceName(pattern, sourceName)
+      )
     )
     candidates.delete(sourceFile)
 
@@ -97,21 +102,22 @@ function anyNumberOf(takes) {
   return { takes, isMany: true }
 }
 
-// From the root, which is '', to the folder the file is in
-function foldersHolding(file) {
-  const names = file.split("/").slice(0, -1)
+// From the root, which is '' here and . to dirname, to the folder itself
+function foldersDownTo(folder) {
+  const names = folder === "." ? [] : folder.split("/")
   return [
     "",
     ...names.map((_, index) => `${names.slice(0, index + 1).join("/")}/`)
   ]
 }
 
-function withSourceName(resolvedPattern, sourceName) {
-  // Replace the first * in the filename with the source name
-  const segments = resolvedPattern.split("/")
-  const lastIdx = segments.length - 1
-  segments[lastIdx] = segments[lastIdx].replace("*", () => sourceName)
-  return segments.join("/")
+// Replaces the first * in the filename with the source name
+function withSourceName(placedPattern, sourceName) {
+  const nameStart = placedPattern.lastIndexOf("/") + 1
+  const fileName = placedPattern.slice(nameStart)
+  return (
+    placedPattern.slice(0, nameStart) + fileName.replace("*", () => sourceName)
+  )
 }
 
 // A pattern that starts with **/ is for tests beside the file. One that has

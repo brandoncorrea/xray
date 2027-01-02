@@ -7,6 +7,7 @@ import { distinct } from "./distinct.js"
 import { readText } from "./fileSystem.js"
 import { importedModules } from "./importedModules.js"
 import output from "./output.js"
+import { remembering } from "./remembering.js"
 import { shownPath } from "./shownPath.js"
 import {
   declarationParser,
@@ -17,13 +18,15 @@ import {
 export const jsxParser = Parser.extend(acornJsx())
 
 // First match wins, so declaration files must come before .ts
-const PARSERS_BY_EXTENSION = [
+const GRAMMARS = [
   { extensions: [".d.ts", ".d.mts", ".d.cts"], parser: declarationParser },
   { extensions: [".ts", ".mts", ".cts"], parser: typescriptParser },
   { extensions: [".tsx"], parser: tsxParser },
   { extensions: [".jsx"], parser: jsxParser },
-  { extensions: [".astro"], parser: astroParser }
+  { extensions: [".astro"], parser: astroParser },
+  { extensions: [".cjs"], parser: Parser, sourceType: "commonjs" }
 ]
+const JAVASCRIPT_MODULE = { parser: Parser }
 
 // The parts of a destructuring pattern that may bind names
 const PATTERN_PARTS = {
@@ -44,46 +47,61 @@ const NOTHING_FOUND = {
 }
 
 // A failure to read a parsed tree is a gap or a bug in xray, not an error in
-// the file. It is told, and skips the file, so that no file ends a scan.
-export function analyzeFile(filePath) {
-  const { body, source, isUnread } = parseFileAst(filePath)
-  if (isUnread) return { ...NOTHING_FOUND, isUnread }
+// the file
+class UnreadableTreeError extends Error {}
+
+// Gives a function that tells what a file exports and imports. A project can
+// hold other checkouts of itself, so files that hold the same are parsed once.
+// It keeps the text of each, so one serves one scan.
+export function createFileAnalyzer() {
+  const analyzerFor = remembering(grammar =>
+    remembering(source => analyze(source, grammar))
+  )
+
+  return filePath => {
+    try {
+      return analyzerFor(grammarOf(filePath))(readText(filePath))
+    } catch (error) {
+      return withoutAnalysis(filePath, error)
+    }
+  }
+}
+
+export function selectParser(filePath) {
+  return grammarOf(filePath).parser
+}
+
+function grammarOf(filePath) {
+  return (
+    GRAMMARS.find(({ extensions }) => hasExtension(filePath, extensions)) ??
+    JAVASCRIPT_MODULE
+  )
+}
+
+function analyze(source, { parser, sourceType = "module" }) {
+  const { body } = parser.parse(source, { sourceType, ecmaVersion: "latest" })
   try {
     return {
       ...exportedNames(body),
       ...importedModules(body, source),
       lines: countLines(source)
     }
-  } catch (err) {
-    output.error(
-      `xray: warning: cannot index ${shownPath(filePath)}: ${err.message}\n`
-    )
-    return NOTHING_FOUND
+  } catch ({ message }) {
+    throw new UnreadableTreeError(message)
   }
 }
 
-export function selectParser(filePath) {
-  const match = PARSERS_BY_EXTENSION.find(({ extensions }) =>
-    hasExtension(filePath, extensions)
+// The failure is told, and skips the file, so that no file ends a scan
+function withoutAnalysis(filePath, error) {
+  if (error instanceof MissingCompilerError) {
+    return { ...NOTHING_FOUND, isUnread: true }
+  }
+  const failure =
+    error instanceof UnreadableTreeError ? "cannot index" : "failed to parse"
+  output.error(
+    `xray: warning: ${failure} ${shownPath(filePath)}: ${error.message}\n`
   )
-  return match ? match.parser : Parser
-}
-
-function parseFileAst(filePath) {
-  try {
-    const source = readText(filePath)
-    const { body } = selectParser(filePath).parse(source, {
-      sourceType: filePath.endsWith(".cjs") ? "commonjs" : "module",
-      ecmaVersion: "latest"
-    })
-    return { body, source }
-  } catch (err) {
-    if (err instanceof MissingCompilerError) return { isUnread: true }
-    output.error(
-      `xray: warning: failed to parse ${shownPath(filePath)}: ${err.message}\n`
-    )
-    return { body: [], source: "" }
-  }
+  return NOTHING_FOUND
 }
 
 function exportedNames(body) {

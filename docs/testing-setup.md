@@ -35,6 +35,7 @@ tests/
   resolvers.test.js             ← what Node and TypeScript find, against what xray finds
   scan.test.js                  ← scan, and graph.js and resolveImports.js through it
   scan-typescript.test.js       ← one of several for a part of scan
+  scan-work.test.js             ← what a scan asks of the disk, counted
   testFiles.test.js
   windows.test.js               ← Windows' paths, on any system
   setup.js

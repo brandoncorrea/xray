@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { dirname, relative, sep } from "node:path"
 
+import { remembering } from "./remembering.js"
+
 // A path that cannot be read, for whatever reason, counts as not there
 export function isFile(path) {
   return statOrNothing(path)?.isFile()
@@ -34,11 +36,15 @@ export function realPath(path) {
   }
 }
 
-// Whether the path leads to this project, seen from a folder in it. A link in
-// node_modules may do so. All else there is from elsewhere.
-export function isOurs(path, folder) {
-  const way = relative(realPath(folder), realPath(path))
-  return !way.split(sep).includes("node_modules")
+// Gives a function that tells whether a path leads to this project, seen from
+// a folder in it. A link in node_modules may do so. All else there is from
+// elsewhere. It keeps where each path leads, so one serves one scan.
+export function createOwnCheck() {
+  const realPathOf = remembering(realPath)
+  return (path, folder) => {
+    const way = relative(realPathOf(folder), realPathOf(path))
+    return !way.split(sep).includes("node_modules")
+  }
 }
 
 // The folder itself, the folder it is in, and so on to the root

@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 
@@ -52,6 +52,14 @@ describe("findTestFiles", () => {
     ])
     const result = findRootFiles("src/handlers/feed.js")
     expect(result).toEqual(["src/handlers/feed.test.js"])
+  })
+
+  // Windows allows no * in a name
+  it.runIf(sep === "/")("takes a * in the name of a folder as it is", () => {
+    root = setupTempProject(["sheds/old*/rake.js", "sheds/old*/rake.test.js"])
+    expect(findRootFiles("sheds/old*/rake.js")).toEqual([
+      "sheds/old*/rake.test.js"
+    ])
   })
 
   it("finds co-located .spec.js file", () => {

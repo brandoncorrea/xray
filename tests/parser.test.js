@@ -3,12 +3,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Parser } from "acorn"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import output from "../src/output.js"
-import { analyzeFile, jsxParser, selectParser } from "../src/parser.js"
+import { createFileAnalyzer, jsxParser, selectParser } from "../src/parser.js"
 import { shownPath } from "../src/shownPath.js"
 import { tsxParser, typescriptParser } from "../src/typescriptParsers.js"
+
+const analyzeFile = path => createFileAnalyzer()(path)
 
 function makeTempDir() {
   return mkdtempSync(join(tmpdir(), "xray-exports-"))
@@ -815,6 +817,13 @@ describe("analyzeFile TypeScript syntax errors Babel can recover from", () => {
   )
 
   testParseWarning(
+    "tells the place of a type parameter that a .tsx file needs a comma after",
+    "export const same = <T>(x) => x\n",
+    "generic.tsx",
+    "Single type parameter T should have a trailing comma. Example usage: <T,>. (1:21)\n"
+  )
+
+  testParseWarning(
     "warns on a legacy octal literal in a .ts file",
     "export const n = 010\n",
     "octal.ts"
@@ -985,4 +994,52 @@ describe("Parser", () => {
   testParser("TSX", ".tsx", tsxParser)
   testParser("default", ".js", Parser)
   testParser("TypeScript", ".ts", typescriptParser)
+})
+
+describe("createFileAnalyzer, for files that hold the same", () => {
+  let dir
+
+  beforeEach(() => {
+    dir = makeTempDir()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmdir(dir)
+  })
+
+  function analyzeAll(content, filenames) {
+    const analyze = createFileAnalyzer()
+    return filenames.map(name => analyze(createFile(dir, content, name)))
+  }
+
+  it("parses them once", () => {
+    const parse = vi.spyOn(Parser, "parse")
+    const [one, other] = analyzeAll("export const a = 1\n", ["a.js", "b.mjs"])
+    expect(other).toEqual(one)
+    expect(other).toMatchObject({ exports: ["a"], lines: 1 })
+    expect(parse).toHaveBeenCalledOnce()
+  })
+
+  it("parses each by its own extension", () => {
+    const [script, module] = analyzeAll("return import('./a.js')\n", [
+      "a.cjs",
+      "a.js"
+    ])
+    expect(script.imports).toEqual(["./a.js"])
+    expect(module.imports).toEqual([])
+
+    const [types, source] = analyzeAll("export const a\n", ["a.d.ts", "a.ts"])
+    expect(types.exports).toEqual(["a"])
+    expect(source.exports).toEqual([])
+  })
+
+  it("warns of each that it cannot parse", () => {
+    const error = vi.spyOn(output, "error")
+    analyzeAll("const = 1\n", ["a.js", "b.js"])
+    expect(error.mock.calls.map(([message]) => message)).toEqual([
+      expect.stringContaining("a.js: "),
+      expect.stringContaining("b.js: ")
+    ])
+  })
 })

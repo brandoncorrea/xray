@@ -9,9 +9,9 @@ const NOWHERE = () => []
 // meaning has the place where its files are, the sources of those that a
 // build writes, whether such a source is lost, and the problem if there
 // turn out to be no files at all.
-export function createNameMeanings({ moduleFiles, aliasPlace }) {
+export function createNameMeanings({ moduleFiles, aliasPlace, isOurs }) {
   const { atFolder, atTarget, sourcesOf } = moduleFiles
-  const packages = createPackages()
+  const packages = createPackages(isOurs)
   return meaningOf
 
   function meaningOf(name, importerFolder) {

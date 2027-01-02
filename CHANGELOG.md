@@ -14,11 +14,12 @@ All notable changes to xray are documented in this file.
 ### Changes to the output
 
 - **Order on Windows** — when two packages of a workspace have one name, their files are listed in the order they have on Linux and macOS. Everywhere else the order stays as it was: Node read each folder by name, Bun does not, and so xray now does it itself
-- **Messages** — what a warning quotes of an error in a `package.json` or `lerna.json` is in Bun's words
+- **Messages** — what a warning quotes of an error in a `package.json` or `lerna.json` is in Bun's words. In a warning of a TypeScript file with a syntax error, the place may be the start of what is wrong, where it was the end, and now and then the reason is another
 
 ### Features
 
 - **A compiled command** — `bun run build`, in a clone of xray, writes `dist/xray`: one file for the kind of computer it is built on, which needs neither Bun nor `node_modules`
+- **Faster** — a project of 3,267 files, half of them in a second checkout of it, takes 4.1 s where 0.3.0 took 6.7 s on Node. Files that hold the same are parsed once, an import is found once for all the files of a folder, and the disk is asked far less. xray uses more than one processor core for it: 13.5 s of CPU time in all, where 0.3.0 used 10.6 s
 
 ### Fixes
 

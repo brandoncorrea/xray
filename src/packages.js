@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path"
 
-import { foldersUpFrom, isFolder, isOurs, realPath } from "./fileSystem.js"
+import { foldersUpFrom, isFolder, realPath } from "./fileSystem.js"
 import { dependencyRange, mainTargetsOf, readManifest } from "./manifest.js"
 import { exportTargets, importTargets } from "./packageExports.js"
 import { remembering } from "./remembering.js"
@@ -9,8 +9,9 @@ import { typesVersionTargets } from "./typesVersions.js"
 import { workspaceMembers } from "./workspace.js"
 
 // Finds packages by the name an import gives them, and what a path in one
-// stands for. It keeps what it has read, so one serves one scan.
-export function createPackages() {
+// stands for. isOurs is a check that createOwnCheck gives. It keeps what it
+// has read, so one serves one scan.
+export function createPackages(isOurs) {
   const manifestOf = remembering(readManifest)
   const membersOf = remembering(workspaceMembers)
 

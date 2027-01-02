@@ -2,7 +2,7 @@ import { join } from "node:path"
 
 import { countByKind, discoverFiles } from "./discoverFiles.js"
 import output from "./output.js"
-import { analyzeFile } from "./parser.js"
+import { createFileAnalyzer } from "./parser.js"
 import { createImportResolver } from "./resolveImports.js"
 import { LISTS_MAY_BE_SHORT } from "./shortfalls.js"
 
@@ -21,14 +21,15 @@ function compileSources(baseDir, files) {
   const resolveImports = createImportResolver(baseDir, scanPath =>
     scanned.has(scanPath)
   )
+  const analyzeFile = createFileAnalyzer()
   const graph = {}
   for (const file of files) {
-    graph[file] = compileSource(baseDir, file, resolveImports)
+    graph[file] = compileSource(baseDir, file, { analyzeFile, resolveImports })
   }
   return graph
 }
 
-function compileSource(baseDir, file, resolveImports) {
+function compileSource(baseDir, file, { analyzeFile, resolveImports }) {
   const absPath = join(baseDir, file)
   const { exports, reExports, lines, isUnread, computedImports, ...named } =
     analyzeFile(absPath)

@@ -1,21 +1,28 @@
-import { isOurs } from "./fileSystem.js"
+import { createOwnCheck } from "./fileSystem.js"
 import { createModuleFiles } from "./moduleFiles.js"
 import { createNameMeanings } from "./nameMeanings.js"
 import { filesForReaders, firstFound } from "./readers.js"
+import { remembering } from "./remembering.js"
 import { pathGiven, readingsOf } from "./specifiers.js"
 import { createTsconfigs } from "./tsconfigs.js"
 
 // Gives a function that finds the files a specifier names, some of them
 // perhaps twice. The problem, if any, is that it names no file ('missing'),
 // that xray cannot tell what it means ('unknown'), or that it names a file
-// that a build writes, and xray cannot find from what ('built').
+// that a build writes, and xray cannot find from what ('built'). It keeps
+// what it has found, since the files of a folder often import the same.
 export function createImportLocator() {
   const tsconfigs = createTsconfigs()
   const moduleFiles = createModuleFiles(tsconfigs)
   const { atPath } = moduleFiles
-  const meaningOf = createNameMeanings({ moduleFiles, aliasPlace })
+  const isOurs = createOwnCheck()
+  const meaningOf = createNameMeanings({ moduleFiles, aliasPlace, isOurs })
+  const locatorFor = remembering(importerFolder =>
+    remembering(specifier => locateImport(specifier, importerFolder))
+  )
+  return (specifier, importerFolder) => locatorFor(importerFolder)(specifier)
 
-  return function locateImport(specifier, importerFolder) {
+  function locateImport(specifier, importerFolder) {
     const readings = readingsOf(specifier).map(reading =>
       locate(reading, importerFolder)
     )
